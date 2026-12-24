@@ -3,7 +3,7 @@ import { h, add, fill, put, icon, btn } from './dom.js';
 import { Saves } from '../game/save.js';
 import { App } from '../app/app.js';
 import { Cloud, cleanCode, showCode } from '../app/cloud.js';
-import { HOME, HERE, OWN, APPLE, SAFARI, WEEK, GUEST } from '../app/home.js';
+import { HOME, HERE, OWN, APPLE, SAFARI, WEEK, GUEST, INSIDE } from '../app/home.js';
 import { qrPath } from '../app/qr.js';
 import { PHONE } from '../device.js';
 
@@ -65,14 +65,14 @@ export const AppUI = {
       h('details', { class: 'code' }, h('summary', {}, 'Stop, or use another code'), h('p', { class: 'soft' }, 'If you stop here, this device keeps its games and no longer follows the others. If you erase the online copy, the code is gone for good and every device keeps what it has.'), h('div', { class: 'row' }, btn('Stop on this device', () => { Cloud.leave(); this.redraw(); }), twice('Erase the online copy', 'Erase it for good?', async () => { try { await Cloud.erase(); } catch { put(note, 'There is no connection. Nothing was erased.'); return; } this.redraw(); }, 'grave')))];
   },
   // ---- one saved game in a link, with no code and nothing kept online ----
-  sendRow(d) { // for the Save and Load pages
-    if (!OWN || !d) return null; const msg = h('p', { class: 'soft', role: 'status' }), make = Saves.pack(d).then((t) => `${HERE}#save=${t}`); let link = null; make.then((t) => { link = t; }); const hand = PHONE && !!navigator.share;
-    return h('div', { class: 'send' }, h('h3', {}, 'Send this game to another device'), h('p', { class: 'soft' }, 'The whole game is inside a link. Open the link on the other device, and the game is there.'), h('div', { class: 'row' }, btn(hand ? 'Send it' : 'Copy the link', async () => { const t = link || await make; if (hand) { try { await navigator.share({ title: 'Tamarack Lake', url: t }); return; } catch (e) { if (e?.name === 'AbortError') return; } } put(msg, await copy(t) ? 'Copied. It is a long one. Paste it into a message to yourself.' : 'That did not work here. Use the save code below.'); }, { icon: hand ? 'share' : 'copy' })), msg);
+  sendRow(d, title = 'Send this game to another device', else_ = 'Use the save code below.') { // for the Save and Load pages, and for the way to the new address
+    if (!(OWN || INSIDE) || !d) return null; const msg = h('p', { class: 'soft', role: 'status' }), make = Saves.pack(d).then((t) => `${HERE}#save=${t}`); let link = null; make.then((t) => { link = t; }); const hand = PHONE && !!navigator.share;
+    return h('div', { class: 'send' }, h('h3', {}, title), h('p', { class: 'soft' }, 'The whole game is inside a link. Open the link on the other device, and the game is there.'), h('div', { class: 'row' }, btn(hand ? 'Send it' : 'Copy the link', async () => { const t = link || await make; if (hand) { try { await navigator.share({ title: 'Tamarack Lake', url: t }); return; } catch (e) { if (e?.name === 'AbortError') return; } } put(msg, await copy(t) ? 'Copied. It is a long one. Paste it into a message to yourself.' : 'That did not work here. ' + else_); }, { icon: hand ? 'share' : 'copy' })), msg);
   },
   // ---- on the old page: the way to the new address ----
   movedPage() {
     const l = [...Saves.list(), ...Saves.earlier()].filter((s) => s.data).sort((a, b) => b.data.when - a.data.when), go = (d) => { const a = h('a', { class: 'btn main', href: HOME, target: '_blank', rel: 'noopener' }, 'Take it along'); Saves.pack(d).then((t) => { a.href = `${HOME}#save=${t}`; }); return a; };
-    return ['The new address', [h('p', { class: 'lead' }, 'The game has an address of its own now. There it works like an app on a phone or tablet, keeps your saved games, and anybody you send the address to can play.'), h('p', { class: 'address' }, h('a', { href: HOME, target: '_blank', rel: 'noopener' }, plainAddress)), l.length ? [h('h3', {}, l.length > 1 ? 'Take your saved games along' : 'Take your saved game along'), l.map(({ data: d }) => h('div', { class: 'slot take' }, h('div', { class: 'tx' }, h('b', {}, `${this.dayOf(d)}, ${this.ui.clock(d.t % 24)}`), h('p', {}, this.placeOf(d))), go(d)))] : null, h('p', { class: 'soft after' }, 'Everything here stays as it is, so you can come back.')]];
+    return ['The new address', [h('p', { class: 'lead' }, 'The game has an address of its own now. There it works like an app on a phone or tablet, keeps your saved games, and anybody you send the address to can play.'), h('p', { class: 'address' }, h('a', { href: HOME, target: '_blank', rel: 'noopener' }, plainAddress)), l.length ? [h('h3', {}, l.length > 1 ? 'Take your saved games along' : 'Take your saved game along'), l.map(({ data: d }) => h('div', { class: 'slot take' }, h('div', { class: 'tx' }, h('b', {}, `${this.dayOf(d)}, ${this.ui.clock(d.t % 24)}`), h('p', {}, this.placeOf(d))), go(d))), this.sendRow(l[0].data, l.length > 1 ? 'Or send the newest one to another device' : 'Or send it to another device', 'Press Take it along, and send it from there.')] : null, h('p', { class: 'soft after' }, 'Everything here stays as it is, so you can come back.')]];
   },
   // ---- a line on the menu that says what just happened ----
   say(t) { this.word = t; if (this.state === 'main') this.news(); },

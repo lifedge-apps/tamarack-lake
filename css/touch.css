@@ -1,0 +1,137 @@
+/* Phones and tablets. The thumbs own the two lower corners, so everything you only read moves to the top. */
+:root { --sl: env(safe-area-inset-left, 0px); --sr: env(safe-area-inset-right, 0px); --st: env(safe-area-inset-top, 0px); --sb: env(safe-area-inset-bottom, 0px); }
+html.touch { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; overscroll-behavior: none; }
+html.touch body { overscroll-behavior: none; -webkit-tap-highlight-color: transparent; -webkit-touch-callout: none; }
+html.touch #root { touch-action: none; }
+html.touch :is(.scroll, .grid, .side, .cover, .prose, .endcard, #over.end, #over.intro, .jnav) { touch-action: pan-y; -webkit-overflow-scrolling: touch; }
+html.touch :is(input[type=range], .slots) { touch-action: manipulation; }
+html.touch textarea { font-size: 1rem !important; }
+html.touch:not(.keyed) :focus-visible { outline: none; }
+
+/* ---- thumb controls ---- */
+.thumbs { display: none; }
+html.touch .thumbs { display: block; }
+#hud.panel .thumbs, #hud.hide .thumbs { visibility: hidden; }
+.stick { --d: 6.25rem; position: absolute; left: calc(1.6rem + var(--sl)); bottom: calc(1.7rem + var(--sb)); width: var(--d); height: var(--d); pointer-events: none; opacity: .5; transition: opacity .25s; }
+.stick i { position: absolute; inset: 0; border-radius: 50%; border: 2px solid rgba(255,255,255,.6); background: rgba(16,19,14,.24); box-shadow: 0 0 6px rgba(0,0,0,.35); }
+.stick b { position: absolute; left: 50%; top: 50%; width: 2.9rem; height: 2.9rem; margin: -1.45rem 0 0 -1.45rem; border-radius: 50%; background: rgba(247,248,238,.72); box-shadow: 0 1px 6px rgba(0,0,0,.5); }
+.stick.on { left: calc(var(--d) / -2); top: calc(var(--d) / -2); bottom: auto; opacity: .85; transition: none; }
+.stick.run i { border-color: #f2c667; border-width: 3px; }
+.tb { position: absolute; display: grid; place-items: center; width: 3.1rem; height: 3.1rem; border-radius: 50%; color: #fff; background: rgba(16,19,14,.46); border: 1.5px solid rgba(255,255,255,.42); touch-action: none; text-shadow: var(--halo); transition: background .12s, opacity .2s; }
+.tb .ic { width: 1.55rem; height: 1.55rem; }
+.tb span:last-child { display: none; }
+.tb.down { background: rgba(120,136,102,.72); } .tb.lit { background: rgba(247,248,238,.86); color: #20241d; border-color: #fff; text-shadow: none; } .tb.lit .ic { filter: none !important; }
+.tb.gone { display: none; } .tb.dim { opacity: .55; }
+.tb.main { right: calc(1.1rem + var(--sr)); bottom: calc(1rem + var(--sb)); width: 5rem; height: 5rem; border-width: 2px; border-color: rgba(255,255,255,.72); }
+.tb.main .ico { width: 3.1rem; height: 3.1rem; margin-top: -.75rem; filter: brightness(1.35) drop-shadow(0 0 1px rgba(255,255,255,.6)); } .tb.main .ic { margin-top: -.75rem; width: 1.9rem; height: 1.9rem; }
+.tb.main span:last-child, .tb.alt span:last-child, .tb.third span:last-child { display: block; position: absolute; left: -1rem; right: -1rem; bottom: .55rem; font-weight: 700; font-size: .875rem; line-height: 1; text-align: center; white-space: nowrap; }
+.tb.main.hot { background: rgba(190,60,40,.85); border-color: #fff; animation: beat .3s infinite; }
+.tb.alt { right: calc(6.7rem + var(--sr)); bottom: calc(1rem + var(--sb)); width: 3.5rem; height: 3.5rem; } .tb.alt .ic, .tb.third .ic { margin-top: -.65rem; width: 1.35rem; height: 1.35rem; } .tb.alt span:last-child, .tb.third span:last-child { bottom: .5rem; font-size: .8125rem; font-weight: 600; }
+.tb.third { right: calc(5.6rem + var(--sr)); bottom: calc(5.1rem + var(--sb)); width: 3.5rem; height: 3.5rem; }
+.tb.jump { right: calc(1.35rem + var(--sr)); bottom: calc(6.7rem + var(--sb)); }
+.tb.duck { right: calc(5.1rem + var(--sr)); bottom: calc(5.5rem + var(--sb)); }
+.tb.third:not(.gone) ~ .tb.duck, .tb.third:not(.gone) ~ .tb.jump { display: none; }
+.tb.lamp { right: calc(5.1rem + var(--sr)); bottom: calc(9.1rem + var(--sb)); }
+.tb.pausebtn { right: calc(.7rem + var(--sr)); top: calc(.6rem + var(--st)); }
+.ttop { position: absolute; right: calc(4.1rem + var(--sr)); top: calc(.6rem + var(--st)); display: flex; gap: .4rem; }
+.ttop .tb { position: static; } .ttop .tb, .tb.pausebtn { width: 2.9rem; height: 2.9rem; border-radius: 6px; }
+/* left-handed: the same picture in a mirror */
+html.lefty .stick:not(.on) { left: auto; right: calc(1.6rem + var(--sr)); }
+html.lefty .tb.main { right: auto; left: calc(1.1rem + var(--sl)); } html.lefty .tb.alt { right: auto; left: calc(6.7rem + var(--sl)); } html.lefty .tb.third { right: auto; left: calc(5.6rem + var(--sl)); } html.lefty :is(.tb.duck, .tb.lamp) { right: auto; left: calc(5.1rem + var(--sl)); } html.lefty .tb.jump { right: auto; left: calc(1.35rem + var(--sl)); }
+
+/* ---- what you read while you play ---- */
+html.touch .bodybox { left: calc(.8rem + var(--sl)); top: calc(.6rem + var(--st)); bottom: auto; display: grid; grid-template-columns: auto minmax(0, 1fr); width: 13.4rem; }
+html.touch .vitals { grid-column: 1 / -1; grid-row: 1; gap: .34rem; }
+html.touch .gauge { width: 2.35rem; } html.touch .gauge svg:first-child { width: 2.35rem; height: 2.35rem; } html.touch .gauge > .ic { left: .56rem; top: .56rem; width: 1.23rem; height: 1.23rem; } html.touch .gauge .val { font-size: .8125rem; line-height: 1.1; display: block; white-space: nowrap; margin: 0 -.6rem; }
+html.touch .gauge:is(.up, .down) .val::after { position: absolute; right: -.22rem; top: .5rem; font-size: 1rem; } html.touch .gauge.up .val::after { content: '↑'; } html.touch .gauge.down .val::after { content: '↓'; }
+html.touch .stam { grid-column: 1 / -1; grid-row: 2; width: 13.1rem; margin-top: .1rem; }
+html.touch .needs { position: static; grid-column: 1; grid-row: 3; align-self: start; margin: 1.6rem 0 0; } html.touch .needs .nd { width: 3.1rem; height: 3.1rem; } html.touch .needs .nd b { font-size: .8125rem; } html.touch .conds { grid-column: 2; grid-row: 3; margin: 1.6rem 0 0 .6rem; justify-content: center; gap: .12rem; } html.touch .cond { font-size: .875rem; gap: .25rem; line-height: 1.1; } .cond.tap { min-height: 2.75rem; padding: 0 .6rem; border: 1px solid rgba(255,255,255,.5); border-radius: 5px; background: rgba(16,19,14,.62); } html.touch .cond .ic { width: 1.1rem; height: 1.1rem; }
+html.touch .clock { left: calc(.8rem + var(--sl)); right: auto; top: calc(4.15rem + var(--st)); text-align: left; gap: .45rem; flex-direction: row-reverse; } html.touch .clock .ctext { display: flex; align-items: baseline; gap: .55rem; } html.touch .clock b { font-size: 1rem; } html.touch .clock .ctext > div { font-size: .875rem; gap: .55rem; } html.touch .clock .ic { width: 1.3rem; height: 1.3rem; }
+html.touch .compass { top: calc(.5rem + var(--st)); width: 14rem; height: 1.695rem; }
+html.touch .goals { top: calc(2.9rem + var(--st)); left: 50%; transform: translateX(-50%); width: max-content; max-width: 32vw; text-align: center; } html.touch .goals p { border: 0; padding: 0; } html.touch .goals b { font-size: .9375rem; } html.touch .goals :is(.next, span) { display: none; }
+html.touch .mini.on { display: block; } html.touch .mini { top: calc(3.9rem + var(--st)); right: calc(.7rem + var(--sr)); width: 6.4rem; } html.touch .mini p { display: none; }
+html.touch .quick { bottom: calc(.6rem + var(--sb)); gap: .3rem; opacity: 1; } html.touch .qs { width: 2.85rem; height: 2.85rem; } html.touch .qs.empty { display: none; } html.touch .qs em { display: none; } html.touch .quick.dim { opacity: .82; }
+html.touch .says { bottom: calc(50% + 2.3rem); width: clamp(36vw, 100vw - 30rem - 2 * max(var(--sl), var(--sr)), 30rem); } html.touch .says p { font-size: 1.02rem; line-height: 1.3; }
+/* the help page: one picture of a button per line */
+.keys.thumb dl div { grid-template-columns: 2.6rem 1fr; gap: .8rem; min-height: 2.75rem; } .keys.thumb dt { justify-content: center; } .keys.thumb dt .ic { width: 1.5rem; height: 1.5rem; } .ring { display: block; width: 1.5rem; height: 1.5rem; border: 2px solid currentColor; border-radius: 50%; background: radial-gradient(circle, currentColor 32%, transparent 36%); }
+html.touch .toast { top: calc(4.6rem + var(--st)); max-width: clamp(36vw, 100vw - 30rem - 2 * max(var(--sl), var(--sr)), 34rem); } html.touch:has(.toast.on) :is(.goals, .keycard) { opacity: 0; } html.touch .toast.big b { font-size: 1.55rem; } html.touch .toast.advice { width: min(24rem, 50vw); max-width: none; padding: .6rem .85rem .7rem .7rem; font-size: .9375rem; } html.touch .toast.advice.on { pointer-events: auto; } html.touch .toast.advice b { font-size: 1.08rem; } html.touch .toast.advice > .ic { width: 1.6rem; height: 1.6rem; } html.touch .toast.big span { font-size: 1rem; }
+html.touch .gains { right: auto; left: calc(1.1rem + var(--sl)); align-items: flex-start; bottom: calc(8.6rem + var(--sb)); } html.touch .gains .ico { width: 1.9rem; height: 1.9rem; }
+html.touch .caps { right: auto; left: 50%; transform: translateX(-50%); bottom: calc(4.1rem + var(--sb)); text-align: center; }
+html.touch .savedtag, html.touch .mini.on ~ .savedtag { top: calc(4.1rem + var(--st)); right: calc(7.9rem + var(--sr)); font-size: .9rem; } html.touch .fps, html.touch .mini.on ~ .fps { top: calc(5.6rem + var(--st)); right: calc(7.9rem + var(--sr)); }
+html.touch .centre { height: 50%; } html.touch .sight { bottom: calc(100% + 2.2rem); } html.touch .prompt { --gap: 1.3rem; top: auto; bottom: calc(.5rem + var(--sb)); min-height: calc(100% - var(--gap) - .5rem - var(--sb)); max-width: min(27rem, 54vw); } html.touch #hud.pale .prompt::before { inset: -2.6rem -5.5rem auto; height: 12rem; } html.touch .prompt > b { font-size: 1.05rem; } html.touch .prompt .sub { font-size: .9rem; }
+.acts { display: flex; flex-wrap: wrap; justify-content: center; gap: .4rem; margin-top: .45rem; } .act { min-height: 2.75rem; padding: 0 1rem; border-radius: 5px; background: rgba(16,19,14,.72); border: 1.5px solid rgba(255,255,255,.55); font-weight: 600; font-size: .98rem; color: #fff; text-align: center; touch-action: manipulation; } .act:active { background: rgba(120,136,102,.85); }
+html.touch .prompt:not(.on) .act { pointer-events: none; }
+html.touch :is(.fish, .work) { top: 1.9rem; } html.touch .buildhint { top: 1.9rem; } html.touch .strike { top: -5.4rem; font-size: 1.7rem; }
+html.touch .keycard { bottom: calc(4.3rem + var(--sb)); flex-direction: column; align-items: center; gap: .1rem; max-width: 52vw; padding: .5rem .9rem; font-size: .95rem; text-align: center; }
+html.lefty.touch .gains { left: auto; right: calc(1.1rem + var(--sr)); align-items: flex-end; }
+
+/* ---- upright phones ---- */
+@media (max-aspect-ratio: 1/1) {
+  html.touch .ttop { right: calc(.7rem + var(--sr)); top: calc(3.9rem + var(--st)); display: grid; grid-template-columns: 2.9rem 2.9rem; grid-auto-rows: 2.9rem; gap: .4rem .5rem; } /* two short columns, the second one under the small map */
+  html.touch .ttop > * { grid-column: 2; } html.touch .ttop > :nth-child(4) { grid-area: 2 / 1; } html.touch .ttop > :nth-child(5) { grid-area: 3 / 1; } html.touch .ttop > [style*=none] + * { grid-area: 2 / 1; }
+  html.touch .mini { top: calc(.6rem + var(--st)); right: calc(4.1rem + var(--sr)); width: 6rem; }
+  html.touch .clock .of { display: none; } html.touch .compass { top: calc(9.4rem + var(--st)); left: calc(.8rem + var(--sl)); transform: none; width: min(13rem, 100vw - 9.3rem); height: auto; } html.touch .goals { top: calc(11.3rem + var(--st)); left: calc(.8rem + var(--sl)); transform: none; text-align: left; max-width: calc(100vw - 9.5rem); }
+  html.touch .toast { top: calc(13.6rem + var(--st)); max-width: calc(100vw - 7.6rem); } html.touch .toast.advice { width: min(26.5rem, 100vw - 1.8rem); top: calc(14.1rem + var(--st)); } html.touch:has(.toast.advice.on) .savedtag { visibility: hidden; }
+  html.touch .says { width: 68vw; } html.touch .prompt { max-width: 92vw; } html.touch .keycard { max-width: 80vw; bottom: 45%; text-align: center; }
+  html.touch .quick { bottom: calc(.5rem + var(--sb)); }
+  .tb.main { bottom: calc(4.6rem + var(--sb)); } .tb.alt { bottom: calc(4.6rem + var(--sb)); } .tb.third { bottom: calc(8.7rem + var(--sb)); } .tb.jump { bottom: calc(10.3rem + var(--sb)); } .tb.duck { bottom: calc(9.1rem + var(--sb)); } .tb.lamp { right: calc(1.35rem + var(--sr)); bottom: calc(13.8rem + var(--sb)); } html.lefty .tb.lamp { left: calc(1.35rem + var(--sl)); } .stick { bottom: calc(5.2rem + var(--sb)); }
+  html.touch .gains { bottom: calc(12.4rem + var(--sb)); } html.touch .gains > :nth-last-child(n + 3) { display: none; } html.touch .caps { bottom: calc(4.4rem + var(--sb)); }
+  html.touch .savedtag, html.touch .mini.on ~ .savedtag { top: calc(13.5rem + var(--st)); right: calc(.9rem + var(--sr)); } html.touch .fps, html.touch .mini.on ~ .fps { top: calc(15rem + var(--st)); right: calc(.9rem + var(--sr)); }
+}
+@media (max-height: 460px) { html.touch:has(.says p) .goals { opacity: 0; } html.touch #hud:has(.toast.on) .says p:not(:nth-last-child(-n+2)) { display: none; } html.touch #hud:has(.toast.on:not(.advice)) .says { top: calc(7.9rem + var(--st)); bottom: auto; } } /* on a low screen what he says needs the room, and stays below the name of the day */
+@media (max-aspect-ratio: 1/1) and (max-height: 1000px) { html.touch #hud:has(.toast.on) .says p:not(:nth-last-child(-n+2)) { display: none; } html.touch #hud:has(.toast.on:not(.advice)) .says { top: calc(16.9rem + var(--st)); bottom: auto; } }
+@media (max-aspect-ratio: 1/1) and (max-height: 780px) { html.touch #hud:has(.toast.on) .says p:not(:last-child) { display: none; } }
+@media (max-width: 740px) and (min-aspect-ratio: 1/1) { html.touch .compass { width: 10.5rem; height: 1.27rem; } html.touch .goals { max-width: 24vw; } html.touch .qs { width: 2.75rem; } html.touch .bodybox { width: 12.4rem; } html.touch .vitals { gap: .15rem; } }
+@media (max-width: 1000px) and (min-aspect-ratio: 1/1) { /* a phone on its side: the buttons take the top edge, so what you read moves below them, and the small map does the compass's work */
+  html.touch .goals { top: calc(3.95rem + var(--st)); max-width: 40vw; } html.touch .compass { top: calc(3.9rem + var(--st)); width: 11rem; height: 1.332rem; } html.touch:has(.mini.on) .compass { display: none; } html.touch:not(:has(.mini.on)) .goals { top: calc(5.6rem + var(--st)); }
+}
+@media (min-width: 375px) and (max-width: 430px) { html.touch .quick:not(:has(.qs.empty)) { gap: .2rem; } html.touch .quick:not(:has(.qs.empty)) .qs { width: min(2.75rem, calc((100vw - 2.2rem) / 8)); } } /* all eight filled on an upright phone */
+@media (max-width: 374px) { html.touch .gauge { width: 2.15rem; } html.touch .gauge svg:first-child { width: 2.15rem; height: 2.15rem; } html.touch .gauge > .ic { left: .5rem; top: .5rem; width: 1.15rem; height: 1.15rem; } html.touch .vitals { gap: .2rem; } html.touch .mini { width: 5.2rem; } html.touch .qs { width: 2.75rem; height: 2.75rem; } html.touch .quick:not(:has(.qs.empty)) { gap: .2rem; } html.touch .quick:not(:has(.qs.empty)) .qs { width: 2.55rem; } }
+
+/* ---- paper on a small screen ---- */
+html.touch #layer { padding: calc(.4rem + var(--st)) calc(.4rem + var(--sr)) calc(.4rem + var(--sb)) calc(.4rem + var(--sl)); }
+html.touch #layer, html.touch .mside { grid-template: minmax(0, 1fr) / minmax(0, 1fr); }
+html.touch .sheet { max-height: 100%; } html.touch .sheet.tabbed { height: 100%; max-height: min(46rem, 100%); }
+html.touch .cover { padding-left: var(--sl); border-top: var(--st) solid #171a15; padding-bottom: var(--sb); } html.touch .mside { padding: calc(.5rem + var(--st)) calc(.5rem + var(--sr)) calc(.5rem + var(--sb)) calc(.5rem + var(--sl)); }
+html.touch .page { max-height: 100%; } html.touch #over { padding: 0; } html.touch #over:is(.end, .intro) { padding: calc(1rem + var(--st)) calc(1.4rem + var(--sr)) calc(1rem + var(--sb)) calc(1.4rem + var(--sl)); }
+html.touch #load .label { left: calc(clamp(1.2rem, 5vw, 4rem) + var(--sl)); bottom: calc(clamp(1.2rem, 7vh, 4rem) + var(--sb)); }
+@media (max-height: 520px) {
+  html.touch .sheet > header { padding: .55rem .9rem .15rem 1.2rem; } html.touch .sheet h2 { font-size: 1.3rem; }
+  html.touch .cols:not(.jr) { grid-template-columns: 1fr 16.5rem; grid-template-rows: 1fr; } html.touch .side { margin: .3rem 1.1rem 1.1rem .3rem; padding: 0 0 0 1rem; border-left: 1px solid var(--hair); border-top: 0; max-height: none; } html.touch .side .big { display: none; }
+  html.touch .cols > .main { padding: .2rem 0 0 1.2rem; } html.touch .cols.jr { grid-template-columns: 9.5rem 1fr; grid-template-rows: 1fr; } html.touch .jnav { flex-direction: column; flex-wrap: nowrap; padding: .2rem 0 1rem 1.1rem; overflow: auto; } html.touch .cols > .main.scroll { padding: .2rem 1.2rem 1rem; }
+  html.touch .tabs button { padding: 0 .75rem; } html.touch .scroll { padding: .2rem 1.2rem .9rem; } html.touch .prose { padding: .2rem 1.4rem 1.2rem; } html.touch .mapwrap { margin: .1rem .9rem .9rem; }
+  html.touch #over.intro p { font-size: 1.05rem; line-height: 1.45; } html.touch #over.intro .btn { margin-top: 1rem; } html.touch #over.intro p + p { margin-top: .6rem; }
+  html.touch .stats { grid-template-columns: 1fr 1fr; margin: .8rem 0 .2rem; } html.touch .stats div { padding: .22rem 0; } html.touch .endcard h1 { font-size: 1.9rem; } html.touch .endcard > p { font-size: 1.02rem; margin-top: .35rem; } html.touch .endcard { width: min(40rem, 100%); }
+  html.touch .dream { gap: .6rem; padding: 0 1rem calc(.8rem + var(--sb)); } html.touch .dream b { font-size: 1.6rem; } html.touch #hud.asleep .says { bottom: 9rem; }
+  html.touch .cards { grid-template-columns: repeat(3, 1fr); } html.touch .cards p { font-size: .95rem; }
+}
+@media (max-height: 520px) and (min-width: 700px) { html.touch #menu.on:not(.paged) { grid-template-columns: min(27rem, 60%) 1fr; } }
+/* ---- low screens: the browser's own bars, or a page around the game, take their share of the height ---- */
+@media (max-aspect-ratio: 1/1) and (max-height: 900px) { /* where there are several things to choose from, nothing lies on top of them, and a long list stands beside the big round button */
+  html.touch #hud:has(.prompt.on .act:nth-child(2)) .thumbs :is(.tb.duck, .tb.jump, .tb.lamp) { visibility: hidden; }
+  html.touch .prompt:has(.act:nth-child(5)) { transform: translateX(calc(-50% - 3.05rem)); max-width: calc(100vw - 6.6rem); } html.lefty.touch .prompt:has(.act:nth-child(5)) { transform: translateX(calc(-50% + 3.05rem)); }
+}
+@media (max-aspect-ratio: 1/1) and (max-height: 700px) {
+  html.touch .says p:not(:last-child) { display: none; } html.touch .prompt { --gap: .6rem; } .acts { margin-top: .3rem; } html.touch #hud:has(.toast.advice.on) .thumbs :is(.tb.duck, .tb.jump, .tb.lamp) { visibility: hidden; }
+}
+@media (max-aspect-ratio: 1/1) and (max-height: 640px) {
+  html.touch .prompt:has(.act:nth-child(3)) { transform: translateX(calc(-50% - 3.05rem)); max-width: calc(100vw - 6.6rem); } html.lefty.touch .prompt:has(.act:nth-child(3)) { transform: translateX(calc(-50% + 3.05rem)); }
+  html.touch .toast:not(.advice) { top: calc(11.2rem + var(--st)); left: calc(50% - 3.1rem); max-width: calc(100vw - 7.8rem); }
+  html.touch:has(.says p) .goals { opacity: 0; } html.touch .says { bottom: calc(50% + 1.1rem); } html.touch #hud:has(.toast.on:not(.advice)) .says { top: calc(14.5rem + var(--st)); }
+}
+@media (max-aspect-ratio: 1/1) and (max-height: 520px) { html.touch #hud:has(.toast.advice.on) .tb.main:not(.hot) { visibility: hidden; } .tb.lamp { right: calc(8.6rem + var(--sr)); bottom: calc(8.4rem + var(--sb)); } html.lefty .tb.lamp { right: auto; left: calc(8.6rem + var(--sl)); } }
+@media (max-aspect-ratio: 1/1) and (max-width: 380px) { html.touch .mini { width: 5.4rem; } html.touch .vitals { gap: .25rem; } html.touch .gauge { width: 2.2rem; } html.touch .gauge svg:first-child { width: 2.2rem; height: 2.2rem; } html.touch .gauge > .ic { left: .485rem; top: .485rem; } }
+@media (max-aspect-ratio: 1/1) and (max-width: 340px) { html.touch .mini { top: calc(3.9rem + var(--st)); width: 2.9rem; } html.touch .says { width: 84vw; } html.touch #hud:has(.prompt.on .act) .thumbs :is(.tb.duck, .tb.jump, .tb.lamp) { visibility: hidden; } .act { padding: 0 .4rem; font-size: .9375rem; } }
+@media (min-aspect-ratio: 1/1) and (max-height: 400px) { html.touch .mini { --low: calc(100vh - var(--st) - var(--sb)); width: min(6.4rem, max(min(4.3rem, var(--low) - 13.7rem), var(--low) - 16.2rem)); } @supports (height: 100dvh) { html.touch .mini { --low: calc(100dvh - var(--st) - var(--sb)); } } }
+@media (min-aspect-ratio: 1/1) and (max-height: 372px) {
+  html.touch .says p:not(:last-child) { display: none; } html.touch .prompt { --gap: .5rem; max-width: min(35rem, 100vw - 17.5rem); } .acts { margin-top: .3rem; } html.touch .prompt:has(.act:nth-child(4)) { max-width: min(38rem, 100vw - 14.4rem); }
+  html.touch #hud:is(:has(.prompt.on .act:nth-child(2)), :has(.toast.advice.on)) .thumbs :is(.tb.duck, .tb.jump, .tb.lamp) { visibility: hidden; }
+  html.touch .toast.advice { width: min(26rem, 100vw - 15.4rem); } html.touch #hud:has(.toast.advice.on) :is(.clock, .conds) { opacity: 0; }
+}
+@media (min-aspect-ratio: 1/1) and (max-height: 372px) { /* left-handed: eating and drinking move over beside the map, out of the thumb's corner */
+  html.lefty.touch .needs { position: fixed; right: calc(5.4rem + var(--sr)); top: calc(3.9rem + var(--st)); margin: 0; } html.lefty.touch .mini { width: 4.3rem; } html.lefty .tb.lamp { left: calc(9.3rem + var(--sl)); bottom: calc(5rem + var(--sb)); } html.lefty.touch #hud:has(.toast.advice.on) .needs { visibility: hidden; }
+}
+@media (min-aspect-ratio: 1/1) and (max-height: 300px) { html.touch .toast:not(.advice) { top: calc(3.9rem + var(--st)); } html.touch #hud:has(.toast.on:not(.advice)) .says { top: calc(6.4rem + var(--st)); } html.touch #hud:has(.toast.advice.on) .quick { visibility: hidden; } html.touch #hud:has(.prompt.on .act:nth-child(5)) .clock { opacity: 0; } }
+@media (min-aspect-ratio: 1/1) and (max-width: 700px) { html.touch .clock .of { display: none; } html.touch:not(.lefty) .toast:not(.advice) { left: calc(50% + 1.2rem); } }
+@media (min-aspect-ratio: 1/1) and (max-width: 600px) { html.lefty.touch .toast:not(.advice) { max-width: 11rem; } html.lefty.touch #hud:has(.prompt.on .act:nth-child(5)) .needs { visibility: hidden; } }
+@media (max-aspect-ratio: 1/1) and (max-height: 640px), (min-aspect-ratio: 1/1) and (max-height: 372px) { html.touch .toast.advice { padding: .35rem .8rem .4rem .65rem; font-size: .875rem; } html.touch .toast.advice b { font-size: 1rem; } html.touch .toast.advice p { margin-top: .15rem; line-height: 1.34; } html.touch .toast.advice ul { gap: .1rem; margin-top: .25rem; } html.touch .toast.advice .ask { margin-top: .3rem; padding-top: .3rem; } }

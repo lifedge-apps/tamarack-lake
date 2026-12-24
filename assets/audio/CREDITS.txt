@@ -1,0 +1,84 @@
+TAMARACK LAKE: SOUND CREDITS
+
+Every recording below is public domain or CC0. Each one was trimmed, cleaned, levelled, often layered with other sounds,
+and re-encoded, so none of the files here is an original recording in its original form.
+
+
+SHORT CREDIT (for the in-game credits screen)
+
+  Wildlife and weather recordings: National Park Service (public domain), including recordings by Jennifer Jerrett
+  (NPS & MSU Acoustic Atlas), Shan Burson, David Restivo, Dan Bergum and J. Job.
+  Additional sounds from OpenGameArt.org contributors, released under CC0.
+  Music and remaining sounds made for this game.
+
+
+NATIONAL PARK SERVICE (public domain)
+
+  Yellowstone National Park Sound Library
+  https://www.nps.gov/yell/learn/photosmultimedia/soundlibrary.htm
+    common loon, ruffed grouse, wolves                   NPS & MSU Acoustic Atlas / Jennifer Jerrett
+    wildfire crackle, thunder                            NPS / Jennifer Jerrett
+    red fox, red squirrel                                NPS / Shan Burson
+    raven                                                NPS / David Restivo
+    chorus frogs                                         NPS & MSU Acoustic Atlas / Jennifer Jerrett
+    grizzly bear                                         NPS / Dan Bergum; NPS & MSU Acoustic Atlas / Jennifer Jerrett
+
+  Rocky Mountain National Park Sound Library
+  https://www.nps.gov/romo/learn/photosmultimedia/soundlibrary.htm
+    mountain chickadee, red-breasted nuthatch, brown creeper, golden-crowned kinglet, dark-eyed junco, pine siskin,
+    hairy woodpecker, belted kingfisher, mallard         NPS / J. Job
+
+  Natural Sounds and Night Skies Division, Sound Gallery
+  https://www.nps.gov/subjects/sound/gallery.htm
+    wolf (Denali), raven (Grand Teton), bald eagle (Yellowstone), Canada geese, thunder, rain (Devils Postpile),
+    stream (Muir Woods)                                  NPS
+
+
+OPENGAMEART.ORG (CC0 1.0, https://creativecommons.org/publicdomain/zero/1.0/)
+
+  100 CC0 SFX, rubberduck                          https://opengameart.org/content/100-cc0-sfx
+  42 Snow and Gravel Footsteps, qubodup            https://opengameart.org/content/42-snow-and-gravel-footsteps
+      (recorded by Corsica_S)
+  6 Short water splashes, qubodup                  https://opengameart.org/content/6-short-water-splashes
+  Water Waves, qubodup (waves by TransitKing)      https://opengameart.org/content/water-waves
+  Dripping water loop, qubodup                     https://opengameart.org/content/dripping-water-loop
+  Liquid Bottle Drink Set, qubodup                 https://opengameart.org/content/liquid-bottle-drink-set
+  AMB Rain Loop 2, Kresiek The Furry               https://opengameart.org/content/amb-rain-loop-2
+  Rain (loopable), Ylmir                           https://opengameart.org/content/rain-loopable
+  Rain + Long Thunder, WuxiaScrub                  https://opengameart.org/content/rain-long-thunder
+  Sea and river wave sounds, RandomMind            https://opengameart.org/content/sea-and-river-wave-sounds
+  Skippy Fish Water Sound Collection, jcpmcdonald  https://opengameart.org/content/skippy-fish-water-sound-collection
+  Water Splash and sand footsteps, Peludo          https://opengameart.org/content/water-splash-and-sand-footsteps
+  Different steps on wood, stone, leaves, gravel and mud, TinyWorlds
+                                                   https://opengameart.org/content/different-steps-on-wood-stone-leaves-gravel-and-mud
+  boiling water loops, TinyWorlds                  https://opengameart.org/content/boiling-water-loops
+  Fireplace Sound loop, PagDev                     https://opengameart.org/content/fireplace-sound-loop
+  tree chop fall thud, kheetor                     https://opengameart.org/content/tree-chop-fall-thud
+  Tree Creaking, AntumDeluge                       https://opengameart.org/content/tree-creaking
+  Apple Bite, AntumDeluge                          https://opengameart.org/content/apple-bite
+  Zipper, AntumDeluge                              https://opengameart.org/content/zipper
+  Opening and Closing a Map Sounds, Spring Spring  https://opengameart.org/content/opening-and-closing-a-map-sounds
+  Various Paper Sound Effects, Luckius             https://opengameart.org/content/various-paper-sound-effects
+  Wind, IgnasD                                     https://opengameart.org/content/wind
+  wind1, Luke.RUSTLTD                              https://opengameart.org/content/wind1
+
+
+MADE FOR THIS GAME (computer-generated, no recording behind them)
+
+  All music, including the felt piano and the bowed strings, and all reverberation.
+  Animals:  loon wail, great horned owl, deer snort, crickets, woodpecker drum, wing beats, rustling leaves,
+            cockatoos, kookaburras and cicadas.
+  Weather:  wind in the trees and around the cabin, rain on a roof, the crack of a close lightning strike.
+  Handling: match, fire steel, sizzling food, lantern burner, fishing reel, line and cast, canoe on gravel, knife,
+            heartbeat, breath, shiver, aircraft engine, helicopter, saw, most interface sounds.
+
+  Many of the recorded sounds are also reinforced with generated layers.
+
+
+SOUNDS THAT STAND IN FOR ANOTHER ANIMAL
+
+  The wolf growl and snarl are made from the grizzly bear recordings, raised in pitch.
+  The black bear's voice is a grizzly bear.
+  The chickadee is a mountain chickadee, a western cousin of the black-capped chickadee.
+  The frogs of Redwall Gorge are chorus frogs from Yellowstone, its dingoes are wolves raised in pitch,
+  and its crows are ravens raised in pitch.

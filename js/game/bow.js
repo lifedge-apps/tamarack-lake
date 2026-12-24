@@ -1,0 +1,28 @@
+// The bow: hold to draw, breathe, let go. Arrows drop, drift and stick in whatever they meet.
+import * as THREE from '../../vendor/three.module.js';
+import { clamp, damp, lerp, smooth } from '../util.js';
+
+const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), UP = V(0, 1, 0), LEN = 0.76;
+export class Bow {
+  constructor(game) { this.g = game; this.k = 0; this.on = false; this.held = 0; this.fly = []; this.t = 0; } // k: how far the string is back
+  get ready() { return this.g.hands.want.r === 'bow'; }
+  down() { const g = this.g; if (this.on || g.hands.busy) return; if (!g.inv.has('arrow')) return g.say('No arrows. Look for the ones that missed, or carve more from straight sticks.'); if (g.body.stam < 8) return g.say('Your arms are shaking. Catch your breath first.'); this.on = true; this.held = 0; g.audio?.play('craft_cord', { gain: 0.25, rate: 0.7 }); }
+  up() { if (!this.on) return; this.on = false; if (this.k > 0.45) this.loose(); } // a short pull is just let down again
+  cancel() { this.on = false; }
+  // the aim wanders with tired arms, a racing heart and time; crouching and practice steady it
+  wander() { const g = this.g, b = g.body, t = this.t; const a = (0.004 + 0.012 * smooth(2.5, 7, this.held) + 0.010 * smooth(45, 8, b.stam) + 0.012 * clamp(b.shivering || 0) + 0.006 * clamp(g.player.speed / 2.75)) * (1 - 0.09 * (b.lvl('track') - 1)) * (1 - 0.35 * g.player.crouch); return [a * (Math.sin(t * 1.7) + 0.5 * Math.sin(t * 3.9 + 1)), a * (Math.cos(t * 1.3 + 2) + 0.5 * Math.sin(t * 4.3))]; }
+  loose() {
+    const g = this.g, c = g.cam.position, f = g.player.fwd.clone(), p = this.k; if (!g.inv.take('arrow', 1)) return; const q = g.inv.find('bow'), right = V(Math.cos(g.player.yaw), 0, -Math.sin(g.player.yaw)), up = V().crossVectors(right, f); const [wx, wy] = this.wander(); f.addScaledVector(right, wx).addScaledVector(up, wy).normalize();
+    const m = g.show('arrow'), at = V().copy(c).addScaledVector(f, 0.55).addScaledVector(right, 0.03).addScaledVector(up, -0.05), v = f.clone().multiplyScalar(lerp(20, 52, smooth(0.4, 1, p)) * lerp(0.8, 1, q?.cond ?? 1)); v.addScaledVector(up, 0.4 + 1.1 * smooth(0.6, 1, p)); /* a full draw is sighted for about fourteen metres */ this.fly.push({ m, p: at, v, dmg: lerp(26, 92, smooth(0.4, 1, p)), t: 0 }); this.k = 0; g.body.stam -= 5; g.hands.play('loose'); g.audio?.play('cast_whoosh', { gain: 0.5, rate: 1.9 }); g.audio?.play('craft_cord', { gain: 0.5, rate: 1.8 }); g.animals.noise(g.player.p, 0.12); g.wear2('bow', 0.004); g.dirty = true; g.event('shot');
+  }
+  stick(a, how) { // where an arrow ends up
+    const g = this.g; g.unshow(a.m); this.fly.splice(this.fly.indexOf(a), 1); if (how === 'water') { g.world.water.ripple(a.p.x, a.p.z, 0.9); g.audio?.play('splash_small', { pos: a.p, gain: 0.4 }); } const broke = Math.random() < { ground: 0.06, wood: 0.12, rock: 0.55, water: 0.02 }[how]; g.audio?.play(how === 'rock' ? 'pick_stone' : how === 'wood' ? 'chop' : 'drop_soft', { pos: a.p, gain: how === 'wood' ? 0.35 : 0.5, rate: how === 'wood' ? 1.7 : 1.2 }); if (broke) { if (g.near(a.p, 60)) g.say(how === 'rock' ? 'The arrow shatters on the rock.' : 'You hear the shaft snap.'); return; }
+    const n = a.v.clone().normalize(), back = how === 'ground' ? 0.62 : how === 'wood' ? 0.68 : 0.3, d = g.drops.spawn('arrow', 1, a.p.clone().addScaledVector(n, -back * 0.5), V()); d.b.q.setFromUnitVectors(UP, n); d.b.w.set(0, 0, 0); if (how !== 'water') { d.b.sleep = 1; d.mesh.position.copy(d.b.p); d.mesh.quaternion.copy(d.b.q); } }
+  update(dt) {
+    const g = this.g, b = g.body, W = g.world; this.t += dt; if (this.on && (!this.ready || g.working || g.sleeping || g.over || g.ui.cur || g.player.swim)) this.on = false; if (this.on) { const full = 1 - 0.0; this.k = Math.min(full, this.k + dt / lerp(1.05, 0.75, (b.lvl('wood') - 1) / 4)); this.held += this.k > 0.97 ? dt : 0; b.stam = Math.max(0, b.stam - dt * (this.k > 0.97 ? 7 : 4)); if (b.stam < 2) { this.on = false; g.say('You cannot hold it any longer.'); } } else this.k = damp(this.k, 0, 14, dt); g.hands.drawBow?.(this.k, g.inv.has('arrow'));
+    for (const a of this.fly.slice()) { const n = Math.max(1, Math.ceil(a.v.length() * dt / 0.6)), h = dt / n, w = W.w || {}; a.t += dt; let end = null; for (let i = 0; i < n && !end; i++) { const o = a.p.clone(); a.v.y -= 9.81 * h; a.v.multiplyScalar(Math.exp(-h * 0.09)); a.v.x += (w.windX || 0) * (w.wind || 0) * 0.9 * h; a.v.z += (w.windZ || 0) * (w.wind || 0) * 0.9 * h; a.p.addScaledVector(a.v, h); const hit = g.animals.along(o, a.p, a.dmg * clamp(a.v.length() / 46, 0.35, 1.1), 'arrow'); if (hit) { const A = hit.a || hit; A.arrows = (A.arrows || 0) + 1; g.audio?.play('knife_cut', { pos: A, gain: 0.8, rate: 0.7 }); g.unshow(a.m); this.fly.splice(this.fly.indexOf(a), 1); g.body.gain('track', 6); end = 'hit'; break; }
+      const d = V().subVectors(a.p, o), L = d.length(); d.divideScalar(L || 1); const r = W.col.ray(o.x, o.y, o.z, d.x, d.y, d.z, L + 0.02, 0); if (r.o) { a.p.copy(o).addScaledVector(d, r.t); end = r.o.owner?.type === 'rock' ? 'rock' : 'wood'; break; } const wl = W.land.waterLevel(a.p.x, a.p.z), gy = W.land.height(a.p.x, a.p.z), ice = W.col.ice > 0.02 && Math.abs(wl) < 0.3; if (wl > -900 && a.p.y < wl) { a.p.y = wl; end = ice ? 'ground' : 'water'; } else if (a.p.y < gy) { a.p.y = gy; end = W.land.surface(a.p.x, a.p.z) === 'rock' ? 'rock' : 'ground'; } else if (a.t > 6) end = 'ground'; }
+      if (end === 'hit') continue; if (end) { this.stick(a, end); continue; } const q = a.v.clone().normalize(); a.m.quaternion.setFromUnitVectors(UP, q); a.m.position.copy(a.p).addScaledVector(q, -LEN); }
+  }
+  dispose() { for (const a of this.fly) this.g.unshow(a.m); this.fly = []; }
+}

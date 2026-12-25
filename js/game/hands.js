@@ -96,7 +96,7 @@ const CLOTH = { michigan: ['mi', 0.6, [1, 1, 1]], alaska: ['ak', 0.18, [0.62, 0.
 export const sleeves = (A) => (bare() ? A.model('hand_au', 'models/hand_au.json') : A.texture('sleeve_' + cloth()[0], `tex/sleeve_${cloth()[0]}.webp`, { srgb: true }));
 export class Hands {
   constructor({ P, scene }) { this.P = P; this.scene = scene; this.g = new THREE.Group(); scene.add(this.g); this.tools = {}; this.r = null; this.l = null; this.act = null; this.raise = { r: 0, l: 0 }; this.want = { r: null, l: null }; this.sway = V(0, 0, 0); this.t = 0; this.aim = 0; this.idleR = 0; this.lampOn = false; this.torchLit = false; this.hideAll = false; this.hold = 0; }
-  // a pair of arms: gloves and wool sleeves, or bare skin and the short sleeves of a khaki shirt
+  // a pair of arms: gloves and wool sleeves, or bare skin and the short sleeves of a blue work shirt
   pair(name) {
     const kit = {}, mats = {}; this.A.gltf[name].scene.traverse((o) => { if (!o.isMesh) return; kit[o.name] = o.geometry; const e = o.userData, m = o.material, hand = o.name === 'glove'; if (e.bones) { kit.bones = e.bones; kit.rest = e.rest; for (const k of ['wr', 'curl', 'soft']) kit[k] = e[k]; } for (const t of [m.map, m.normalMap]) if (t) t.anisotropy = 8;
       mats[hand ? 'hand' : 'sleeve'] = propMat({ name: o.name, viewmodel: true, skinned: hand, map: m.map, normalMap: m.normalMap, ...(name === 'hand' ? { rough: hand ? 0.70 : 0.95, fuzz: hand ? 0.18 : 0.7 } : hand ? { nro: 1, rough: 1, rmin: 0.44, fuzz: 0.05, skin: 1, snow: 0, color: [0.70, 0.70, 0.71] } : { nro: 1, rough: 1, rmin: 0.72, fuzz: 0.2 }) }); });

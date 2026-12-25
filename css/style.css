@@ -216,6 +216,9 @@ claude-share { --claude-color: var(--ink); --claude-background: transparent; --c
 @media (max-width: 560px), (max-height: 400px) { .mini.on { display: none; } }
 @media (max-width: 1104px) { .caps { bottom: 5.4rem; } }
 @media (max-width: 720px) { .needs { left: auto; right: .7rem; bottom: 8.4rem; } .gains { bottom: 13.2rem; } }
+@media (min-width: 741px) { html:not(.touch) .quick { left: max(50%, 32rem); } html:not(.touch) .needs { left: max(50% + 14.6rem, 46.6rem); } } /* a narrow window: the tools make room for the five gauges */
+@media (min-width: 641px) and (max-width: 740px) { html:not(.touch) .quick { bottom: 7.9rem; } html:not(.touch) .needs { left: auto; right: .7rem; bottom: 1.1rem; } html:not(.touch) .caps { bottom: 11.6rem; } }
+@media (min-width: 741px) and (max-width: 870px) { html:not(.touch) .needs { left: auto; right: .7rem; bottom: 8.4rem; } html:not(.touch) .gains { bottom: 13.2rem; } }
 /* The ninety days: the planning page, cards that wait for an answer, days going by, and the end of it. */
 .planner > * { max-width: 47rem; }
 .planner h2 { margin-top: .1rem; } .rep + h2 { margin-top: 1.5rem; }

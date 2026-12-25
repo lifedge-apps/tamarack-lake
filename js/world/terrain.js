@@ -48,7 +48,11 @@ void lay(int k, float w, vec3 dx, vec3 dy, vec3 N, float far, bool two, out vec4
   if(k==6&&steep(dx,dy)){ cliff(dx,dy,N,far,c,n); h=w+(n.a-.5)*.62*smoothstep(0.0,.2,w); return; }
 #endif
   float s=scOf(k); vec2 uv=vW.xz*s, gx=dx.xz*s, gy=dy.xz*s; if(k==6&&N.y<WALL){ vec2 t=normalize(vec2(-N.z,N.x)+1e-4); uv=vec2(dot(vW.xz,t),-vW.y)*s; gx=vec2(dot(dx.xz,t),-dx.y)*s; gy=vec2(dot(dy.xz,t),-dy.y)*s; }
-  c=textureGrad(tGC,vec3(uv,k),gx,gy); n=textureGrad(tGN,vec3(uv,k),gx,gy); if(two&&far>0.0){ mat2 R=mat2(.8,.6,-.6,.8)*.27; c=mix(c,textureGrad(tGC,vec3(R*uv+.37,k),R*gx,R*gy),far*.62); } h=w+(n.a-.5)*.62*smoothstep(0.0,.2,w); }
+#if LITE
+  if(far>=1.0){ float l=log2(max(length(gx),1e-5)*float(textureSize(tGC,0).x))+1.0; c=textureLod(tGC,vec3(uv,k),l); n=textureLod(tGN,vec3(uv,k),l); } else /* this far off the small pattern has blurred into its mean colour: no need for the slow filter that keeps slanted views sharp */
+#endif
+  { c=textureGrad(tGC,vec3(uv,k),gx,gy); n=textureGrad(tGN,vec3(uv,k),gx,gy); }
+  if(two&&far>0.0){ mat2 R=mat2(.8,.6,-.6,.8)*.27; c=mix(c,textureGrad(tGC,vec3(R*uv+.37,k),R*gx,R*gy),far*.62); } h=w+(n.a-.5)*.62*smoothstep(0.0,.2,w); }
 void main(){
   vec2 muv=mapUV(vW.xz); vec4 mp=texture(tMapN,muv); vec3 N; N.xz=(mp.xy*255.0-128.0)/127.0; N.y=sqrt(max(.05,1.0-dot(N.xz,N.xz))); float can=mp.z, shore=mp.w; float dist=length(vW-uCam);
   vec4 nz=texture(tNoise,vW.xz*.093); vec2 suv=muv+(nz.rg-.5)*(1.7/1025.0); vec4 a=texture(tSA,suv), b=texture(tSB,suv); float wLeaf=a.y, wMud=a.w, wRock=b.z, wGrass=b.w;
@@ -79,9 +83,24 @@ void main(){
   gl_FragColor=outc(c,vW,1.0);
 }`;
 
+// Bare mountains, miles away: noise seen from three sides so that steep faces are not smeared, in sizes that never repeat together. Snow lies where it can hold; rock shows where it cannot.
+const CRAGS = /* glsl */`varying vec3 vW,vN,vC;
+vec3 tz(vec3 p, vec3 w){ return texture(tNoise,p.zy).rgb*w.x+texture(tNoise,p.xz).rgb*w.y+texture(tNoise,p.xy).rgb*w.z; }
+vec3 bumped(vec3 n, float h){ vec3 q0=dFdx(vW), q1=dFdy(vW), a=cross(q1,n), b=cross(n,q0); float d=dot(q0,a); return normalize(abs(d)*n-sign(d)*(dFdx(h)*a+dFdy(h)*b)); }
+void main(){
+  vec3 n=normalize(vN); if(n.y<0.0) n=-n; vec3 w=n*n; w*=w; w/=w.x+w.y+w.z; vec3 q=vW*vec3(1.0,.42,1.0); // gullies run downhill
+  vec3 A=tz(q*.00173+vec3(.13,.41,.72),w), B=tz(q.zyx*.0061+vec3(.31,.27,.64),w), C=tz(q*.0227+vec3(.05,.6,.2),w);
+  float s0=sat((vC.g-.13)/.84), top=smoothstep(.55,.95,s0), lo=min(vC.r,min(vC.g,vC.b)), hi=max(vC.r,max(vC.g,vC.b));
+  vec3 c=mix(max((vC-vec3(.94,.98,1.04)*s0)/max(1.0-s0,.12),vec3(.02)),vec3(.135,.128,.120),top);
+  float bare=max(max(top,s0),max(smoothstep(.62,.82,lo/max(hi,.001)),smoothstep(.88,.70,n.y)));
+  float rg=1.0-abs(B.r*2.0-1.0), h=A.r*62.0+(rg*13.0+C.g*4.2)*mix(.35,1.0,bare); vec3 m=normalize(mix(n,bumped(n,h),mix(.35,.92,bare)));
+  float k=(A.g-.5)*.8+(rg-.55)*.55+(C.g-.5)*.5, sn=smoothstep(.40,.60,s0+k*smoothstep(.02,.3,s0)*smoothstep(1.25,.55,s0)+(m.y-.50)*1.05*top-.06);
+  vec3 rock=c*(.52+.62*B.g+.42*C.r)*mix(1.0,.86+.28*smoothstep(.35,.65,texture(tNoise,vec2(vW.y*.0105+A.r*.35,.37)).g),bare), veg=c*mix(1.0,(.45+1.1*C.g)*(.8+.5*B.r),GRAIN);
+  Surf s; s.alb=mix(mix(veg,rock,bare),vec3(.84,.885,.95)*(.93+.10*C.r),sn); s.n=m; s.rough=mix(.95,.78,sn); s.ao=mix(1.0,.50+.42*A.r+.30*C.g,mix(.35,.75,bare)*(1.0-.45*sn)); s.trans=0.0; s.f0=.03; s.metal=0.0; s.fuzz=0.0;
+  weather(s,m.y,.8,.6); gl_FragColor=outc(shade(s,vW,.75,cloudShade(vW)),vW,1.0); }`;
 export class Terrain {
   constructor(renderer, assets, land, T) {
-    this.land = land; const at = { tC: { value: assets.tex.ground_c }, tN: { value: assets.tex.ground_n }, tHA: { value: assets.tex.ground_h } };
+    this.land = land; this.r = renderer; const at = { tC: { value: assets.tex.ground_c }, tN: { value: assets.tex.ground_n }, tHA: { value: assets.tex.ground_h } };
     const GC = sheetToArray(renderer, { cols: 4, rows: 2, count: 8, size: 1024, srgb: true, uniforms: at, aniso: 6, grade: W.look.ground, fs: `uniform sampler2D tC,tHA; void main(){ vec2 u=at(vUv); gl_FragColor=vec4(grd(texture(tC,u).rgb), texture(tHA,u).g); }` });
     const GN = sheetToArray(renderer, { cols: 4, rows: 2, count: 8, size: 1024, uniforms: at, fs: `uniform sampler2D tN,tHA; void main(){ vec2 u=at(vUv); gl_FragColor=vec4(texture(tN,u).rgb, texture(tHA,u).r); }` });
     this.mat = makeMat({ name: 'terrain', vs: VS, fs: FS, uniforms: { tH: { value: T.H }, tGC: { value: GC }, tGN: { value: GN }, tSA: { value: T.A }, tSB: { value: T.B }, uLeafA: v3u(W.look.leafA), uLeafB: v3u(W.look.leafB), uGrassT: v3u(W.look.grass), uStrata: { value: new THREE.Vector4(...(W.look.strata || [1, 0, 0, 0])) } }, defines: W.look.strata ? { STRATA: 1 } : {} }); this.GC = GC; this.GN = GN;
@@ -89,13 +108,14 @@ export class Terrain {
     this.gridAttr = new THREE.Float32BufferAttribute(g, 2); this.gridIx = new THREE.Uint16BufferAttribute(ix, 1); this.bounds(); this.main = this.view(); this.refl = this.view();
     this.far = this.farRing(T);
   }
+  setAniso(k) { const P = this.r, gl = P.getContext(), x = gl.getExtension('EXT_texture_filter_anisotropic'); if (x) for (const t of [this.GC, this.GN]) { const id = P.properties.get(t).__webglTexture; if (!id) continue; P.state.activeTexture(gl.TEXTURE0); P.state.bindTexture(gl.TEXTURE_2D_ARRAY, id); gl.texParameterf(gl.TEXTURE_2D_ARRAY, x.TEXTURE_MAX_ANISOTROPY_EXT, Math.min(k, gl.getParameter(x.MAX_TEXTURE_MAX_ANISOTROPY_EXT))); } }
   view() { const geo = new THREE.InstancedBufferGeometry(); geo.setIndex(this.gridIx); geo.setAttribute('grid', this.gridAttr); geo.setAttribute('position', this.gridAttr); geo.boundingSphere = new THREE.Sphere(new THREE.Vector3(), 2000); const arr = new Float32Array(400 * 4), at = new THREE.InstancedBufferAttribute(arr, 4); at.setUsage(THREE.DynamicDrawUsage); geo.setAttribute('iP', at); geo.instanceCount = 0; const mesh = new THREE.Mesh(geo, this.mat); mesh.frustumCulled = false; mesh.renderOrder = 11; return { geo, arr, at, mesh }; }
   bounds() { this.mm = []; for (let lod = 0; lod < 5; lod++) { const s = 32 << lod, n = 1024 / s, a = new Float32Array(n * n * 2); for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) { let mn = 1e9, mx = -1e9; if (lod === 0) { for (let z = j * 32; z <= j * 32 + 32; z += 2) for (let x = i * 32; x <= i * 32 + 32; x += 2) { const h = this.land.h[z * N + x]; if (h < mn) mn = h; if (h > mx) mx = h; } } else { const p = this.mm[lod - 1], m = n * 2; for (let q = 0; q < 4; q++) { const k = ((j * 2 + (q >> 1)) * m + i * 2 + (q & 1)) * 2; mn = Math.min(mn, p[k]); mx = Math.max(mx, p[k + 1]); } } a[(j * n + i) * 2] = mn - 0.5; a[(j * n + i) * 2 + 1] = mx + 0.5; } this.mm.push(a); } }
-  update(v, cx, cz, frustum, k = 1) { // choose patches
+  update(v, cx, cz, frustum, k = 1, w = null) { // choose patches; w = the wedge of directions in view, see forest.js
     const R = [44 * k, 96 * k, 200 * k, 420 * k, 4000]; let n = 0; const box = this._b ||= new THREE.Box3(), arr = v.arr;
-    const rec = (i, j, lod) => { const s = 32 << lod, x = i * s - HALF, z = j * s - HALF, dx = Math.max(x - cx, 0, cx - x - s), dz = Math.max(z - cz, 0, cz - z - s), d = Math.hypot(dx, dz); const m = this.mm[lod], q = (j * (1024 / s) + i) * 2; box.min.set(x, m[q], z); box.max.set(x + s, m[q + 1], z + s); if (frustum && !frustum.intersectsBox(box)) return;
-      if (lod === 0 || d > R[lod - 1]) { if (n < 400) { arr[n * 4] = x; arr[n * 4 + 1] = z; arr[n * 4 + 2] = s; arr[n * 4 + 3] = R[lod]; n++; } } else for (let q2 = 0; q2 < 4; q2++) rec(i * 2 + (q2 & 1), j * 2 + (q2 >> 1), lod - 1); };
-    for (let q = 0; q < 4; q++) rec(q & 1, q >> 1, 4);
+    const rec = (i, j, lod) => { const s = 32 << lod, x = i * s - HALF, z = j * s - HALF, dx = Math.max(x - cx, 0, cx - x - s), dz = Math.max(z - cz, 0, cz - z - s), d = Math.hypot(dx, dz); const m = this.mm[lod], q = (j * (1024 / s) + i) * 2; box.min.set(x, m[q], z); box.max.set(x + s, m[q + 1], z + s); if (frustum && !frustum.intersectsBox(box)) return; if (w) { const mx = x + s / 2 - cx, mz = z + s / 2 - cz, r = -s * 0.7072; if (mx * w[0] + mz * w[1] < r || mx * w[2] + mz * w[3] < r) return; }
+      if (lod === 0 || d > R[lod - 1]) { if (n < 400) { arr[n * 4] = x; arr[n * 4 + 1] = z; arr[n * 4 + 2] = s; arr[n * 4 + 3] = R[lod]; n++; } } else { const f = (cx > x + s / 2 ? 1 : 0) | (cz > z + s / 2 ? 2 : 0); for (let q = 0; q < 4; q++) { const p = f ^ q; rec(i * 2 + (p & 1), j * 2 + (p >> 1), lod - 1); } } }; // the quarter you stand in first: near ground hides far ground
+    { const f = (cx > 0 ? 1 : 0) | (cz > 0 ? 2 : 0); for (let q = 0; q < 4; q++) { const p = f ^ q; rec(p & 1, p >> 1, 4); } }
     v.geo.instanceCount = n; v.at.clearUpdateRanges(); v.at.addUpdateRange(0, n * 4); v.at.needsUpdate = true; return n;
   }
   farRing(T) { // wooded hills beyond the playable square: canopy-coloured, no separate trees up close
@@ -106,7 +126,7 @@ export class Terrain {
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); g.setIndex(ix); g.computeVertexNormals();
     const fk = W.look.far || {}, gr = (fk.grain ?? 1).toFixed(2), bu = (fk.bump ?? 4).toFixed(2); // how much of the forest's grain shows: little on bare rock and snow
     const m = makeMat({ name: 'far', vs: `varying vec3 vW,vN,vC; attribute vec3 color; void main(){ vW=position; vN=normal; vC=color; gl_Position=projectionMatrix*viewMatrix*vec4(position,1.0); }`, side: THREE.DoubleSide,
-      fs: `varying vec3 vW,vN,vC; void main(){ vec4 a=texture(tNoise,vW.xz*.021), b=texture(tNoise,vW.xz*.0052+.3); float e=1.0/90.0; float h=a.g*.6+texture(tNoise,vW.xz*.06).g*.4; float hx=texture(tNoise,(vW.xz+vec2(3.0,0))*.021).g-a.g, hz=texture(tNoise,(vW.xz+vec2(0,3.0))*.021).g-a.g; vec3 n=normalize(vN); if(n.y<0.0) n=-n; n=normalize(n+vec3(-hx,0.0,-hz)*${bu}); Surf s; s.alb=vC*mix(1.0,(.45+1.1*h)*(.8+.5*b.r),${gr}); s.n=n; s.rough=.95; s.ao=mix(1.0,.55+.45*h,${gr}); s.trans=0.0; s.f0=.03; s.metal=0.0; s.fuzz=0.0; weather(s,n.y,.8,.6); vec3 c=shade(s,vW,.75,cloudShade(vW)*mix(1.0,.55+.45*h,${gr})); gl_FragColor=outc(c,vW,1.0); }` });
+      fs: fk.slope ? CRAGS.replace('GRAIN', gr) : `varying vec3 vW,vN,vC; void main(){ vec4 a=texture(tNoise,vW.xz*.021), b=texture(tNoise,vW.xz*.0052+.3); float e=1.0/90.0; float h=a.g*.6+texture(tNoise,vW.xz*.06).g*.4; float hx=texture(tNoise,(vW.xz+vec2(3.0,0))*.021).g-a.g, hz=texture(tNoise,(vW.xz+vec2(0,3.0))*.021).g-a.g; vec3 n=normalize(vN); if(n.y<0.0) n=-n; n=normalize(n+vec3(-hx,0.0,-hz)*${bu}); Surf s; s.alb=vC*mix(1.0,(.45+1.1*h)*(.8+.5*b.r),${gr}); s.n=n; s.rough=.95; s.ao=mix(1.0,.55+.45*h,${gr}); s.trans=0.0; s.f0=.03; s.metal=0.0; s.fuzz=0.0; weather(s,n.y,.8,.6); vec3 c=shade(s,vW,.75,cloudShade(vW)*mix(1.0,.55+.45*h,${gr})); gl_FragColor=outc(c,vW,1.0); }` });
     const mesh = new THREE.Mesh(g, m); mesh.frustumCulled = false; mesh.renderOrder = 12; return mesh;
   }
 }

@@ -26,6 +26,7 @@ slot('uCab', 4);                       // the cabin: x, z, cos, sin of its headi
 slot('uCabO', 4);                      // floor height, door opening 0..1, exists, -
 slot('uLeafFall', 1); slot('uFlash', 1); slot('uDetail', 1); slot('uSkyOnly', 1);
 slot('uLand', 1);                      // 1 = the land itself throws shade (landsun.js)
+slot('uSee', 4);                       // the man, while the picture is taken from outside him: place, how much
 if (col) row++;
 export const GN = row, GD = new Float32Array(row * 4);
 export const setG = (name, ...v) => { const o = where[name]; for (let i = 0; i < v.length; i++) GD[o + i] = v[i]; };
@@ -33,18 +34,27 @@ export const setGv = (name, v, i = 0, w) => { const o = where[name] + i * 4; GD[
 export const getG = (name) => GD[where[name]];
 export const daylightNow = () => { const l = (n) => { const o = where[n]; return GD[o] * 0.3 + GD[o + 1] * 0.59 + GD[o + 2] * 0.11; }; return l('uSH0') + 0.5 * l('uSunCol') * Math.max(0, GD[where.uSunDir + 1]) + 1e-6; }; // roughly how much light falls on open ground
 
-const blank = new THREE.DataTexture(new Uint8Array([128, 128, 0, 0]), 1, 1); blank.needsUpdate = true;
-export const U = { uG: { value: GD }, uSM: { value: [new THREE.Matrix4(), new THREE.Matrix4(), new THREE.Matrix4()] }, tMapN: { value: blank }, tSky: { value: blank }, tNoise: { value: blank }, tLand: { value: blank }, tShN: { value: null }, tShF: { value: null }, tShS: { value: null } };
+export const blank = new THREE.DataTexture(new Uint8Array([128, 128, 0, 0]), 1, 1); blank.needsUpdate = true;
+export const SM = [new THREE.Matrix4(), new THREE.Matrix4(), new THREE.Matrix4()]; // from the world into the near, the far and the lamp's shadow map
+// The values above lie in one block of memory on the graphics card. Every material reads that block, so they are sent once when something has changed, and not again for every single thing that is drawn.
+export class Shared {
+  constructor(gl) { this.gl = gl; this.now = new Float32Array(GN * 4 + 48); this.sent = new Float32Array(this.now.length).fill(NaN); this.k = 0; this.ring = Array.from({ length: 16 }, () => { const b = gl.createBuffer(); gl.bindBuffer(gl.UNIFORM_BUFFER, b); gl.bufferData(gl.UNIFORM_BUFFER, this.now.byteLength, gl.DYNAMIC_DRAW); return b; }); }
+  flush() { // before anything is drawn
+    const { gl, now, sent } = this, n = GN * 4; now.set(GD); for (let i = 0; i < 3; i++) now.set(SM[i].elements, n + i * 16); let same = true; for (let i = 0; i < now.length; i++) if (now[i] !== sent[i]) { same = false; break; } if (same) return;
+    sent.set(now); const b = this.ring[this.k = (this.k + 1) % this.ring.length]; gl.bindBuffer(gl.UNIFORM_BUFFER, b); gl.bufferSubData(gl.UNIFORM_BUFFER, 0, now); gl.bindBufferBase(gl.UNIFORM_BUFFER, 0, b); // a different piece each time, because the last one may still be in use
+  }
+}
+export const U = { tMapN: { value: blank }, tSky: { value: blank }, tNoise: { value: blank }, tLand: { value: blank }, tShN: { value: null }, tShF: { value: null }, tShS: { value: null } };
 
-export const quality = { PCF: 8, FARSHADOW: 1, SPOTSHADOW: 1, LAYERS: 3, A2C: 1 };
+export const quality = { PCF: 8, FARSHADOW: 1, SPOTSHADOW: 1, LAYERS: 3, A2C: 1, LITE: 0 }; // LITE = the short way round in the shaders, for phones and tablets
 const mats = new Set();
-const qdef = (d) => { d.PCF = quality.PCF; d.FARSHADOW = quality.FARSHADOW; d.SPOTSHADOW = quality.SPOTSHADOW; d.LAYERS = quality.LAYERS; d.A2C = quality.A2C; return d; };
+const qdef = (d) => { d.PCF = quality.PCF; d.FARSHADOW = quality.FARSHADOW; d.SPOTSHADOW = quality.SPOTSHADOW; d.LAYERS = quality.LAYERS; d.A2C = quality.A2C; d.LITE = quality.LITE; return d; };
 export const eq = (m) => { m.depthFunc = THREE.EqualDepth; m.depthWrite = false; m.alphaToCoverage = false; m.userData.cutout = false; m.defines.EQ = 1; return m; }; // colour pass after a depth-only pass
 export function applyQuality(q) { Object.assign(quality, q); for (const m of mats) { qdef(m.defines); if (m.userData.cutout) m.alphaToCoverage = !!quality.A2C; m.needsUpdate = true; } }
 
 export const COMMON = /* glsl */`
 #define PI 3.14159265
-uniform vec4 uG[${GN}]; uniform mat4 uSM[3];
+layout(std140) uniform Shared { vec4 uG[${GN}]; mat4 uSM[3]; };
 ${defs.join('\n')}
 uniform sampler2D tMapN, tNoise;
 vec2 mapUV(vec2 xz){ return (xz + 512.5) / 1025.0; }
@@ -56,6 +66,7 @@ precision highp sampler2DShadow;
 uniform sampler2D tSky, tLand; uniform sampler2DShadow tShN, tShF, tShS;
 float ign(vec2 p){ return fract(52.9829189*fract(dot(p,vec2(.06711056,.00583715)))); }
 float dith(){ return ign(gl_FragCoord.xy+5.588238*floor(mod(uTime*60.0,32.0))); }
+float clearView(vec3 w, float q){ if(uSee.w<=0.0) return 1.0; vec3 k=uSee.xyz-uCam, r=w-uCam; float t=dot(r,k)/max(dot(k,k),.01); if(t<=0.0||t>=1.0) return 1.0; float R=.22+.74*t; return 1.0-uSee.w*(1.0-smoothstep(.90,1.0,t))*(1.0-smoothstep(R*.70,R*1.15,length(r-k*t)+q)); } /* leaves between the lens and the man it follows thin out one by one */
 vec3 skyAt(vec3 d){ d.y=max(d.y,0.0); vec2 p=d.xz/(abs(d.x)+d.y+abs(d.z)); return texture(tSky, (vec2(p.x+p.y,p.y-p.x)*.5+.5)*.992+.004).rgb; }
 vec3 fogged(vec3 c, vec3 wp){
   vec3 v=wp-uCam; float d=length(v), b=uFog.y, q=v.y*b; float k=abs(q)>1e-3?(1.0-exp(-q))/q:1.0;
@@ -126,10 +137,10 @@ vec3 shade(Surf s, vec3 wp, float vis /*sky visibility*/, float sun /*sun visibi
   float dl=sat(nl); vec3 S=uSunCol*sun;
   if(s.trans>0.0){ float bk=sat(-nl*.8+.2), thru=pow(sat(dot(-V,uSunDir)),6.0); c+=S*dif*(sat(nl*.75+.25)*.95 + s.trans*(bk*.75+thru*.95)*vec3(1.06,1.0,.66)); }
   else c+=S*dif*dl;
-  if(dl>0.0&&sun>0.001){ vec3 H=normalize(uSunDir+V); float vh=sat(dot(V,H)); vec3 F=F0+(1.0-F0)*pow(1.0-vh,5.0); if(s.trans>0.0) F=min(F,vec3(.12))*.45; c+=S*F*ggx(sat(dot(s.n,H)),nv,dl,s.rough)*dl*PI; }
+  if(dl>0.0&&sun>0.001){ vec3 H=normalize(uSunDir+V); float vh=sat(dot(V,H)); vec3 F=F0+(max(vec3(1.05-s.rough),F0)-F0)*pow(1.0-vh,5.0); /* felt and bark do not turn to glass against the sun */ if(s.trans>0.0) F=min(F,vec3(.12))*.45; c+=S*F*ggx(sat(dot(s.n,H)),nv,dl,s.rough)*dl*PI; }
   vec3 A=ambient(s.n)*vis*s.ao; if(s.trans>0.0) A+=ambient(-s.n)*vis*(.35+.65*s.ao)*s.trans*.45; c+=A*dif;
   vec3 R=reflect(-V,s.n); vec3 Fa=F0+(max(vec3(1.0-s.rough),F0)-F0)*pow(1.0-nv,5.0); float so=sat(pow(nv+s.ao*vis,exp2(-16.0*s.rough-1.0))-1.0+s.ao*vis); c+=skySpec(R,s.rough)*Fa*so*(1.0-.55*s.rough);
-  if(s.fuzz>0.0){ float rim=pow(1.0-nv,3.0)*s.fuzz; c+=(A*1.1+S*(sat(nl*.5+.5)+pow(sat(dot(-V,uSunDir)),4.0)*1.6)*.5)*mix(s.alb,vec3(1.0),.35)*rim; }
+  if(s.fuzz>0.0){ float rim=pow(1.0-nv,3.0)*s.fuzz; c+=(A*1.1+S*(sat(nl*.5+.5)+pow(sat(dot(-V,uSunDir)),4.0)*.9)*.5)*mix(s.alb,vec3(1.0),.35)*rim; }
   if(uFlash>.001) c+=dif*uFlash*(.55+.45*s.n.y)*mix(.35,1.0,vis);
   return c+localLight(s,wp,V,F0,dif);
 }
@@ -137,7 +148,7 @@ float snowK=1.0; /* how readily snow stays on this thing */
 void weather(inout Surf s, float upness, float expo, float porous){
   float w=uWet*expo; s.alb*=mix(1.0,mix(.86,.56,porous),w); s.rough=mix(s.rough,mix(.32,.52,porous)*max(s.rough,.45)+.05,w*.85); s.f0=mix(s.f0,max(s.f0,.028),w);
   float sn=smoothstep(.12,.62,upness*1.4-(1.0-uSnow)*1.28-uSnow*.32)*step(.002,uSnow)*expo*snowK; if(sn>0.0){ s.alb=mix(s.alb,vec3(.80,.84,.90),sn); s.rough=mix(s.rough,.72,sn); s.trans*=1.0-sn; }
-  if(uFrost>.001){ float fr=uFrost*sat(upness*.7+.35)*expo*.42; s.alb=mix(s.alb,vec3(.72,.78,.84),fr); s.rough=mix(s.rough,.6,fr); }
+  if(uFrost>.001){ float fr=uFrost*sat(upness*.7+.35)*expo*.42*min(snowK,1.0); s.alb=mix(s.alb,vec3(.72,.78,.84),fr); s.rough=mix(s.rough,.6,fr); }
 }
 vec3 perturb(vec3 n, vec3 wp, vec2 uv, vec2 nxy, float k){ vec3 q0=dFdx(wp), q1=dFdy(wp); vec2 a=dFdx(uv), b=dFdy(uv); vec3 T=cross(q1,n)*a.x+cross(n,q0)*b.x, B=cross(q1,n)*a.y+cross(n,q0)*b.y; float m=max(dot(T,T),dot(B,B)); if(m<1e-20) return n; float i=inversesqrt(m); nxy*=k; return normalize(T*i*nxy.x+B*i*nxy.y+n*sqrt(max(.05,1.0-dot(nxy,nxy)))); }
 `;

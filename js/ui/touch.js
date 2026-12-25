@@ -62,6 +62,7 @@ export class Touch {
   }
   // ---- which buttons are there ----
   season(on) { this.el.plan.style.display = on ? '' : 'none'; }
+  news(n) { this.root.querySelector('.tb.pack').classList.toggle('news', n > 0); } // a new page is waiting in the pack
   update(dt, g) {
     if (!this.on) return; this.t -= dt; if (this.t > 0) return; this.t = 0.06; const r = g.hands.want.r, F = g.fishing, G = g.builds.ghost, wk = g.working, T = g.target; let main = null, alt = null, third = null;
     if (G) { main = { ic: 'check', t: 'Place', off: !G.ok }; alt = { ic: 'close', t: 'Cancel', act: () => g.builds.cancel() }; third = { ic: 'turn', t: 'Turn', act: () => { G.turn += Math.PI / 8; } }; }
@@ -70,6 +71,7 @@ export class Touch {
     else if (r === 'bow') { main = { pic: r, t: g.bow?.drawn ? 'Let go' : 'Draw' }; if (g.bow?.drawn) alt = { ic: 'close', t: 'Ease', act: () => this.api.alt() }; }
     else if (r === 'spear') { main = { pic: r, t: 'Stab' }; alt = { ic: 'throw', t: 'Throw', act: () => this.api.alt() }; }
     else if (r === 'torch') { main = { pic: r, t: g.torchLit ? 'Wave' : 'Light' }; if (g.torchLit) alt = { ic: 'close', t: 'Put out', act: () => g.lightTorch() }; }
+    else if (r === 'stone' && (g.skim.ahead || g.skim.busy)) main = { pic: r, t: g.skim.s === 'swing' ? 'Let go' : 'Skip', hot: g.skim.s === 'swing' };
     else if (r && VERB[r]) main = { pic: r, t: VERB[r] };
     else if (T?.opts?.length) main = { ic: 'hand', t: 'Use', act: () => g.interact() };
     if (g.player.inCanoe && r !== 'rod' && !G && !wk && r !== 'bow') { main = T?.opts?.length ? { ic: 'hand', t: 'Use', act: () => g.interact() } : null; alt = null; }

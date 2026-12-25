@@ -1,6 +1,6 @@
 // The ninety days on paper: planning the shifts, what the mornings bring, the days going by, and how it ended.
 import { h, fill, put, icon, key } from './dom.js';
-import { BUILDS, name, fits } from '../game/items.js';
+import { BUILDS, FISH, name, fits } from '../game/items.js';
 import { SLOTS, TASKS, RATIONS, LAST, cap, num } from '../game/season-core.js';
 import { DIFF } from '../game/survival.js';
 import { spec } from '../game/build.js';
@@ -82,7 +82,7 @@ export const SeasonUI = {
   tapOut(g) { if (g.over || !g.season) return; this.ask('Call for pickup?', h('p', { class: 'lead' }, `Do you really want to go home? The helicopter lands within the hour and your ninety days end here, on day ${g.day}. There is no way back in.`), 'Stay', 'Call them in', () => g.season.leave('your own call'), { no: () => g.say('You put the radio back.') }); },
   thick(cm) { return this.metric ? `${Math.round(cm)} cm` : cm < 2 ? 'less than an inch' : `${Math.round(cm / 2.54)} in`; },
   seasonStats(g) {
-    const S = g.season, T = S.st.tot, b = g.body, best = T.best, fish = best ? this.game.fishName?.(best.sp) || best.sp : null; const rows = [['Weight', `${this.weight(b.mass)}${S.st.mass0 - b.mass > 0.2 ? `, down ${this.weight(S.st.mass0 - b.mass)}` : b.mass - S.st.mass0 > 0.2 ? `, up ${this.weight(b.mass - S.st.mass0)}` : ''}`], ['Fish', T.fish ? `${T.fish}, ${this.weight(T.fishKg)} in all` : 'None'], best ? ['Best fish', `${cap(fish)}, ${this.weight(best.kg)}`] : null, ['Small game', T.small || 'None'], ['Big game', T.big.length ? cap(num(T.big.length)) : 'None'], g.hot ? ['Hottest day', this.temp(T.heat > -90 ? T.heat : 0)] : ['Coldest night', this.temp(T.cold < 90 ? T.cold : 0)], ['Built', g.stats.built], ['Walked', this.dist(g.stats.walked)]];
+    const S = g.season, T = S.st.tot, b = g.body, best = T.best, fish = best ? FISH[best.sp]?.n || best.sp : null; const rows = [['Weight', `${this.weight(b.mass)}${S.st.mass0 - b.mass > 0.2 ? `, down ${this.weight(S.st.mass0 - b.mass)}` : b.mass - S.st.mass0 > 0.2 ? `, up ${this.weight(b.mass - S.st.mass0)}` : ''}`], ['Fish', T.fish ? `${T.fish}, ${this.weight(T.fishKg)} in all` : 'None'], best ? ['Best fish', `${cap(fish)}, ${this.weight(best.kg)}`] : null, ['Small game', T.small || 'None'], ['Big game', T.big.length ? cap(num(T.big.length)) : 'None'], g.hot ? ['Hottest day', this.temp(T.heat > -90 ? T.heat : 0)] : ['Coldest night', this.temp(T.cold < 90 ? T.cold : 0)], ['Built', g.stats.built], ['Walked', this.dist(g.stats.walked)], g.journal.guide.best.fire > 1 ? ['Longest fire', this.dur(g.journal.guide.best.fire)] : null, ['Field guide', this.guideSum(g)]];
     return h('dl', { class: 'stats' }, rows.filter(Boolean).map(([a, c]) => h('div', {}, h('dt', {}, a), h('dd', {}, String(c)))));
   },
   others(g) { // ten started on the same day

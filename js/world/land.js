@@ -16,11 +16,11 @@ export function farHeight(x, z) { return Math.max(L.height(x, z, L.sdf(x, z)), -
 export const farColor = (x, z, y, ny) => L.farColor(x, z, y, ny);
 
 export class Land {
-  constructor() {
-    this.spec = L; this.h = new Float32Array(N * N); this.sdf = new Float32Array(N * N); this.water = new Float32Array(N * N).fill(-999);
+  constructor(done) { // done = what a helper has already worked out, see grow()
+    this.spec = L; if (done) Object.assign(this, done); else { this.h = new Float32Array(N * N); this.sdf = new Float32Array(N * N); this.water = new Float32Array(N * N).fill(-999);
     this.trail = new Float32Array(N * N).fill(99); this.creekD = new Float32Array(N * N).fill(99);
     this.norm = new Uint8Array(N * N * 4); this.splatA = new Uint8Array(N * N * 4); this.splatB = new Uint8Array(N * N * 4); this.cover = new Uint8Array(N * N * 4);
-    this.canC = new Float32Array(513 * 513); this.canH = new Float32Array(513 * 513); this.trees = null;
+    this.canC = new Float32Array(513 * 513); this.canH = new Float32Array(513 * 513); this.trees = null; }
     this.streams = L.streams.map((s, n) => { const p = catmull(s.path, 1.5), k = (s.wiggle ?? 1) * 1.8; for (let i = 1; i < p.length - 1; i++) { const w = smooth(0, 8, i) * smooth(p.length, p.length - 8, i) * k; p[i][0] += noise(i * 0.13, [3, 60, 90, 120][n] ?? 30 * n) * w; p[i][1] += noise(i * 0.13, 40) * w; } return { ...s, path: p }; });
     this.creekPath = this.streams[0].path; this.outletPath = this.streams[1].path; this.trailPaths = L.trails.map((t) => catmull(t, 2));
   }
@@ -45,8 +45,9 @@ export class Land {
     yield ['Filling the lake', 0.42];
     yield* this.placeTrees();
     yield* this.paint();
-    for (const k in POI) POI[k].y = this.height(POI[k].x, POI[k].z);
+    this.settle();
   }
+  settle() { for (const k in POI) POI[k].y = this.height(POI[k].x, POI[k].z); return this; }
   // ---- sampling ---------------------------------------------------------------------------------------
   height(x, z) { // identical triangulation to the terrain mesh
     let u = x + HALF, v = z + HALF; if (u < 0 || v < 0 || u >= N - 1 || v >= N - 1) return farHeight(x, z);

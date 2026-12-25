@@ -3,11 +3,12 @@ import * as THREE from '../vendor/three.module.js';
 import { Pipeline } from './render/pipeline.js';
 import { World, FILES } from './world/world.js';
 import { Models, MODEL_TEX } from './world/models.js';
-import { Hands } from './game/hands.js';
+import { Hands, sleeves } from './game/hands.js';
 import { Game } from './game/game.js';
-import { load as loadMan } from './game/person.js';
+import { load as loadMan, dress, outfit } from './game/person.js';
 import { Saves, gameId, grown, apart } from './game/save.js';
 import { Settings, guessPreset, applyGraphics, Governor, PRESETS } from './settings.js';
+import { Pace, trial, judge } from './render/pace.js';
 import { AudioEngine } from './audio.js';
 import { wildAssets, wildFile } from './ai/animals.js';
 import { WORLDS, W as Here, useWorld } from './world/worlds/index.js';
@@ -26,7 +27,7 @@ import { clamp, smooth, nextFrame } from './util.js';
 
 const PROPS = ['knife', 'hatchet', 'axe', 'flashlight', 'lantern', 'bottle', 'pot', 'lifejacket', 'medkit', 'oilcan', 'crate', 'milcrate', 'stool', 'stove', 'firepit', 'hand'];
 const $ = (id) => document.getElementById(id), canvas = $('view'), root = $('root'), load = $('load');
-const set = new Settings(), gov = new Governor(), timers = [];
+const set = new Settings(), gov = new Governor(), pace = PHONE ? new Pace() : null, timers = [];
 let touch = null, P, world, models, hands, audio, ui, game = null, cam, state = 'load', pickBase = null, last = 0, still = 0, menuT = 0, slowFor = 0;
 
 // ---- loading screen ----
@@ -51,20 +52,20 @@ const host = {
   again(diff, dayLen) { const g = game; start({ diff, dayLen, mode: g?.mode, world: g?.wid, kit: g?.season ? g.kit : undefined }, true); },
   resume() { if (state !== 'pause') return; ui.menus.hide(); state = 'play'; audio.setPaused(false); keys.clear(); last = performance.now(); host.grab(); },
   quit() { if (game) { pickBase = game.pickBase; ui.stop(); game.dispose(); game = null; } state = 'menu'; menuScene(); ui.menus.main(); audio.setPaused(false); audio.setMenu(true); audio.music('menu'); document.documentElement.classList.remove('night'); ui.dark = false; host.release(); },
-  applySettings(gfx) { applyGraphics(set, P, world); world.sky.soft = set.softFlash; audio.setVolumes({ master: set.master, ambience: set.ambience, effects: set.effects, music: set.music }); P.grade.gamma = Math.pow(2, -set.bright * 0.42); document.documentElement.style.setProperty('--ui', set.size); touch?.lefty(set.lefty); ui.hud.root.classList.toggle('nocompass', !set.compass); ui.hud.gk = ''; if (gfx) { set.known = true; gov.wait = 2; } still = 6; },
+  applySettings(gfx) { applyGraphics(set, P, world); world.sky.soft = set.softFlash; audio.setVolumes({ master: set.master, ambience: set.ambience, effects: set.effects, music: set.music }); P.grade.gamma = Math.pow(2, -set.bright * 0.42); document.documentElement.style.setProperty('--ui', set.size); touch?.lefty(set.lefty); ui.hud.root.classList.toggle('nocompass', !set.compass); ui.hud.gk = ''; if (gfx) { set.known = true; gov.wait = 2; } if (pace && (gfx || pace.asked !== set.pace)) { pace.begin(set); applyGraphics(set, P, world); } still = 6; },
   async fullscreen() { try { if (document.fullscreenElement) await document.exitFullscreen(); else { await document.documentElement.requestFullscreen({ navigationUI: 'hide' }); navigator.keyboard?.lock?.(['Escape']).catch(() => {}); if (ui.touch?.on) screen.orientation?.lock?.('landscape').catch(() => {}); } } catch { ui.menus.fullNo(); } },
   grab, release,
 };
 
 // ---- starting and leaving a game ----
-const needs = (id) => { const w = WORLDS[id], A = world?.assets, s = w.look.cards; return [...(A?.sheet === s ? [] : FILES.cards(s).map((t) => t[1])), ...w.life.wild.filter((k) => !A?.gltf['wild_' + k]).map(wildFile)]; }; // the files of this place that have not been read yet
+const needs = (id) => { const w = WORLDS[id], A = world?.assets, s = w.look.cards; return [...(A?.sheet === s ? [] : FILES.cards(s).map((t) => t[1])), ...w.life.wild.filter((k) => !A?.gltf['wild_' + k]).map(wildFile), outfit(id), id === 'australia' ? 'models/hand_au.json' : `tex/sleeve_${id === 'alaska' ? 'ak' : 'mi'}.webp`]; }; // the files of this place that have not been read yet
 const away = (id) => `${WORLDS[id].card.t} is not on this device yet, and there is no internet right now.`;
 async function start(o, fresh) {
   if (state === 'load') return; const to = (o.saved ? o.saved.world : o.world) || 'michigan', from = state; if (WORLDS[to] && to !== world.id) { state = 'load'; const ok = await App.reach(needs(to)); state = from; last = performance.now(); if (!ok) { ui.menus.tell(away(to)); return; } }
   state = 'load'; fade.style.opacity = 1; fade.style.transition = 'opacity .35s'; await new Promise((r) => setTimeout(r, 380)); if (game) { pickBase = game.pickBase; ui.stop(); game.dispose(); game = null; }
   const id = to; if (!WORLDS[id]) { state = 'menu'; menuScene(); ui.menus.main(); fade.style.opacity = 0; ui.menus.say('That save could not be opened.'); return; }
   if (id !== world.id) { try { await travel(id); } catch (e) { console.error(e); failed('The map would not unfold', `A file did not arrive (${String(e?.message || e).slice(0, 80)}). Check the connection and reload.`); return; } }
-  timers.length = 0; ui.menus.hide(); hands.hideAll = false; hands.set(null, null, true); const ready = fresh ? intro(o.mode === 'ninety') : opening(); await nextFrame(); await nextFrame();
+  timers.length = 0; ui.menus.hide(); hands.hideAll = false; hands.dress(); hands.set(null, null, true); const ready = fresh ? intro(o.mode === 'ninety') : opening(); await nextFrame(); await nextFrame();
   try { game = new Game({ world, models, audio, hands, ui, settings: set, cam }, { ...o, pickups: pickBase }); } catch (e) { console.error(e); ui.over.className = ''; ui.over.textContent = ''; state = 'menu'; menuScene(); ui.menus.main(); fade.style.opacity = 0; ui.menus.say('That save could not be opened.'); return; }
   pickBase = game.pickBase; game.wide = touch.on ? 1.6 : 1; touch.drop(); touch.season(!!game.season); ui.start(game); audio.setMenu(false); audio.setPaused(false); audio.music('none'); keys.clear(); P.fx.fade = P.fx.frost = P.fx.hurt = P.fx.desat = 0; P.metered = 0; P.farDirty = true; P.force = true;
   for (let i = 0; i < 3; i++) { game.update(0.016, idle, true); game.out.warm(i < 2); P.frame(cam, 0.016, env(true)); await nextFrame(); } // builds shaders while the screen is still dark
@@ -72,8 +73,8 @@ async function start(o, fresh) {
 }
 async function travel(id) { // put one country away and lay out another
   const A = world.assets, to = WORLDS[id], art = load.querySelector('.topo'); work = part.work = part.bytes = 0; A.loaded = A.total = 0; load.querySelector('h1').textContent = to.card.s; $('lsub').textContent = to.card.sub; $('lwhat').textContent = 'Unfolding the map'; $('lbytes').textContent = ''; art.style.display = to.topo || id === 'michigan' ? '' : 'none'; if (to.topo) art.innerHTML = to.topo; else if (id === 'michigan') art.innerHTML = home; showLoad();
-  load.style.display = ''; void load.offsetWidth; load.classList.remove('gone'); await new Promise((r) => setTimeout(r, 420)); pickBase?.dispose(); pickBase = null; world.dispose(); useWorld(id); dressItems(Here.life.names, Here.life.made); models.forget(); world = new World(P, A); world.extra = [wildAssets];
-  await world.load((f, l) => step(f * 0.78, l)); part.bytes = 1; step(0.78, 'Sorting your gear'); await nextFrame(); ui.setAtlas(await makeAtlas(P, A, models, (f) => step(0.78 + f * 0.14, null))); step(0.93, 'Drawing the map'); await nextFrame(); ui.prepare(world.land); host.applySettings(false); step(1); await nextFrame(); unveil();
+  load.style.display = ''; void load.offsetWidth; load.classList.remove('gone'); await new Promise((r) => setTimeout(r, 420)); pickBase?.dispose(); pickBase = null; world.dispose(); useWorld(id); dressItems(Here.life.names, Here.life.made); models.forget(); world = new World(P, A); world.extra = [wildAssets, dress, sleeves];
+  await world.load((f, l) => step(f * 0.92, l), async (tell) => { ui.setAtlas(await makeAtlas(P, A, models, tell)); }); part.bytes = 1; step(0.93, 'Drawing the map'); await nextFrame(); ui.prepare(world.land); host.applySettings(false); step(1); await nextFrame(); unveil();
 }
 let home = ''; const unveil = () => { load.classList.add('gone'); setTimeout(() => { if (load.classList.contains('gone')) load.style.display = 'none'; }, 1400); };
 function opening() { ui.over.className = 'intro plain'; fill(ui.over, h('p', {}, 'Opening your save')); return async () => { ui.over.className = ''; ui.over.textContent = ''; }; }
@@ -171,6 +172,7 @@ window.addEventListener('keydown', (e) => {
     case 'Digit0': g.drinkNow(); break;
     case 'KeyU': g.treat(); break;
     case 'KeyH': ui.openAdvice(); break;
+    case 'KeyL': ui.openGuide(); break;
     case 'KeyV': g.out.toggle(); break;
     default: if (/^Digit[1-8]$/.test(c)) { const id = g.inv.quick[+c[5] - 1]; if (id && g.inv.has(id)) g.equip(id); else if (id) g.say(`You no longer have the ${ui.nameOf(id)}.`); }
   }
@@ -190,7 +192,7 @@ const fade = h('div', { id: 'fade' }); const envO = {}; let was = 'load';
 function env(snap) { envO.night = world.sky.night || 0; envO.lapse = !!game?.lapse; envO.light = world.sky.light; envO.waterVisible = true; envO.shaft = 1; envO.mist = world.w?.mist || 0; envO.under = !!game?.under; envO.spot = game?.spot; envO.snap = snap; return envO; }
 function resize() { if (!P) return; const w = Math.max(1, innerWidth), hh = Math.max(1, innerHeight); P.resize(w, hh); cam.aspect = w / hh; cam.updateProjectionMatrix(); still = 6; }
 function frame(now) {
-  requestAnimationFrame(frame); const sec = Math.max(0, (now - last) / 1000); last = now; if (state !== was) { was = state; App.awake(state === 'play'); } if (state === 'load' || !P) return; const dt = Math.min(0.05, sec);
+  requestAnimationFrame(frame); const hz = !pace ? 0 : state === 'menu' || ui.cur ? 30 : pace.hz; if (pace && !pace.due(now, hz)) return; /* behind a menu or an open card, thirty is plenty */ const t0 = performance.now(), sec = Math.max(0, (now - last) / 1000); last = now; if (state !== was) { was = state; App.awake(state === 'play'); } if (state === 'load' || !P) return; const dt = Math.min(0.05, sec);
   try {
     if (state === 'menu') { menuFrame(dt); P.frame(cam, dt, env()); }
     else if (state === 'pause') { if (still <= 0) return; still--; world.look(cam); P.frame(cam, 0, env()); return; }
@@ -199,26 +201,29 @@ function frame(now) {
       const fov = game.end || game.lapse ? 50 : game.out.lens(set.fov + game.player.fov * (set.bob > 0 ? 1 : 0)); if (Math.abs(cam.fov - fov) > 0.01) { cam.fov = fov; cam.updateProjectionMatrix(); } game.update(dt, ui.busy ? idle : input(dt), !!ui.cur); ui.update(dt); if (game) { touch.update(dt, game); P.frame(cam, dt, env()); }
     }
   } catch (e) { crash(e); }
-  gov.frame(sec, set, () => applyGraphics(set, P, world)); if (set.fps) ui.fpsText = `${Math.round(gov.fps)} fps${set.dyn < 0.995 ? `, ${Math.round(set.dyn * 100)}% resolution` : ''}`; tune(sec);
+  if (!pace) gov.frame(sec, set, () => applyGraphics(set, P, world)); else if (state === 'play' && hz === pace.hz) { pace.mark(P.gl, performance.now() - t0); pace.done(sec, performance.now() - t0, set, () => applyGraphics(set, P, world)); } if (set.fps) ui.fpsText = `${Math.round((pace || gov).fps)} fps${set.dyn < 0.995 ? `, ${Math.round(set.dyn * 100)}% resolution` : ''}`; tune(sec);
 }
 let crashes = 0; function crash(e) { console.error(e); if (++crashes === 30) { keep(); failed('Something broke', 'The game hit an error it could not get past. Your last autosave is safe.'); state = 'load'; } }
 function tune(sec) { // the first time here: step down a preset if this machine clearly cannot hold the guess
-  if (set.known || sec > 0.25 || gov.capped) return; slowFor = gov.fps < (PHONE ? 38 : 50) && (set.dyn || 1) < 0.72 ? slowFor + sec : Math.max(0, slowFor - sec); if (slowFor < 4) return; slowFor = 0; const l = Object.keys(PRESETS), i = l.indexOf(set.preset); if (i <= 0) { set.known = true; return; } set.preset_(l[i - 1]); set.guess = set.preset; set.dyn = 1; applyGraphics(set, P, world); gov.wait = 3; ui.menus.marks?.();
+  if (pace || set.known || sec > 0.25 || gov.capped) return; slowFor = gov.fps < 50 && (set.dyn || 1) < 0.72 ? slowFor + sec : Math.max(0, slowFor - sec); if (slowFor < 4) return; slowFor = 0; const l = Object.keys(PRESETS), i = l.indexOf(set.preset); if (i <= 0) { set.known = true; return; } set.preset_(l[i - 1]); set.guess = set.preset; set.dyn = 1; applyGraphics(set, P, world); gov.wait = 3; ui.menus.marks?.();
 }
 
 // ---- boot ----
+async function tryOut() { // on a phone: see how fast it draws the lake, and pick what suits it
+  { const was = set.preset; judge(set, trial(P, () => P.frame(cam, 0.016, env()))); if (set.preset !== was) { applyGraphics(set, P, world); for (let i = 0; i < 2; i++) { menuFrame(0.05); P.frame(cam, 0.05, env(true)); await nextFrame(); } } } pace.begin(set); applyGraphics(set, P, world);
+}
 async function boot(data = {}) {
   let came = {}; // what came along from somewhere else
   const kept = Promise.race([Saves.probe(), new Promise((r) => setTimeout(r, 1500))]); if (await App.begin()) return; // a newer version has just been put in place, and the page starts again with it
   root.append(fade); try { P = new Pipeline(canvas); } catch (e) { console.error(e); failed('This browser cannot draw the lake', 'The game needs WebGL 2. Try a current version of Chrome, Edge, Firefox or Safari, and check that hardware acceleration is switched on.'); return; }
   canvas.addEventListener('webglcontextlost', (e) => { e.preventDefault(); keep(); state = 'load'; failed('The graphics driver stopped', 'Your game was saved a moment ago. Reload to pick it up again.'); });
-  document.documentElement.classList.toggle('app', APP); host.gpu = guessPreset(P.gl); set.guess = host.gpu.preset; set.dyn = 1; if (!set.known) set.preset_(host.gpu.preset); applyGraphics(set, P, null); cam = new THREE.PerspectiveCamera(set.fov, innerWidth / innerHeight, 0.12, 3200); cam.rotation.order = 'YXZ'; resize(); window.addEventListener('resize', resize);
+  document.documentElement.classList.toggle('app', APP); host.gpu = guessPreset(P.gl); set.guess = host.gpu.preset; set.dyn = 1; if (pace && set.auto) set.preset_(set.tuned?.preset || 'medium'); else if (!set.known) set.preset_(host.gpu.preset); applyGraphics(set, P, null); cam = new THREE.PerspectiveCamera(set.fov, innerWidth / innerHeight, 0.12, 3200); cam.rotation.order = 'YXZ'; resize(); window.addEventListener('resize', resize);
   try {
     home = load.querySelector('.topo').innerHTML; came = await gather(); const at = (data.save || Saves.latest()?.data)?.world; if (at && at !== 'michigan' && WORLDS[at]) if (!await App.reach(needs(at))) came.note ||= away(at); else { useWorld(at); dressItems(Here.life.names, Here.life.made); } world = new World(P); const A = world.assets; A.onBytes = () => bytes(A); audio = new AudioEngine(); audio.onCaption = (t) => ui?.caption(t); ui = new UI(root, set, host); ui.audio = audio; touch = ui.touch = new Touch(ui, thumbs); touch.lefty(set.lefty); ui.menus.art = load.querySelector('.topo').outerHTML; const song = audio.load((p) => A.bytes(p.replace(/^assets\//, '')));
-    world.extra = [wildAssets, loadMan, ...MODEL_TEX.map((t) => (a) => a.texture(...t)), ...PROPS.map((n) => (a) => a.model(n, `models/${n}.json`))]; await world.load((f, l) => step(f * 0.72, l)); step(0.66, 'Packing the canoe'); await nextFrame(); models = new Models(A); hands = new Hands({ P, scene: P.scene }); await hands.load(A, models); step(0.72, 'Sorting your gear'); await nextFrame();
-    ui.setAtlas(await makeAtlas(P, A, models, (f) => step(0.72 + f * 0.18, null))); step(0.91, 'Drawing the map'); await nextFrame(); await document.fonts?.load('600 16px "National Park"').catch(() => {}); ui.prepare(world.land); host.applySettings(false); step(0.95, 'Waiting for first light'); await nextFrame(); menuScene(); for (let i = 0; i < 5; i++) { menuFrame(0.05); P.frame(cam, 0.05, env(true)); step(0.95 + i * 0.01); await nextFrame(); } await song; await kept; step(1);
+    world.extra = [wildAssets, loadMan, sleeves, ...MODEL_TEX.map((t) => (a) => a.texture(...t)), ...PROPS.map((n) => (a) => a.model(n, `models/${n}.json`))]; await world.load((f, l) => step(f * 0.9, l), async (tell) => { models = new Models(A); hands = new Hands({ P, scene: P.scene }); await hands.load(A, models); tell(0.2); await nextFrame(); ui.setAtlas(await makeAtlas(P, A, models, (f) => tell(0.2 + 0.8 * f))); tell(1); });
+    step(0.91, 'Drawing the map'); await nextFrame(); await document.fonts?.load('600 16px "National Park"').catch(() => {}); ui.prepare(world.land); host.applySettings(false); step(0.95, 'Waiting for first light'); await nextFrame(); menuScene(); for (let i = 0; i < 5; i++) { menuFrame(0.05); P.frame(cam, 0.05, env(true)); step(0.95 + i * 0.01); await nextFrame(); } if (pace) await tryOut(); await song; await kept; step(1);
   } catch (e) { console.error(e); failed('The map would not unfold', `A file did not arrive (${String(e?.message || e).slice(0, 80)}). Check the connection and reload.`); return; }
   state = 'menu'; ui.menus.main(); if (came.note) ui.menus.say(came.note); if (came.code) ui.menus.offer(came.code); audio.setMenu(true); audio.music('menu'); last = performance.now(); requestAnimationFrame(frame); unveil(); App.changed = () => ui.menus.news(); App.keep(); /* never waits, never throws */ App.back(() => window.dispatchEvent(new KeyboardEvent('keydown', { code: 'Escape', key: 'Escape', bubbles: true }))); setInterval(() => { if (!document.hidden && state === 'menu') Cloud.check(); }, 60000); for (const n of ['pointerdown', 'pointerup', 'touchend', 'click']) document.addEventListener(n, () => { if (audio.ctx?.state !== 'running') audio.unlock(); }, { capture: true, passive: true });
-  window.claude?.hot?.snapshot?.(() => ({ save: game && !game.over ? game.state() : null })); if (data.save) start({ saved: data.save }); if (/[?&]dev\b/.test(location.search)) window.T = { touch, THREE, P, get world() { return world; }, set, ui, MENU, host, audio, hands, models, cam, keys, gov, get game() { return game; }, get state() { return state; }, start, pause, turn, smooth }; window.__ready = true;
+  window.claude?.hot?.snapshot?.(() => ({ save: game && !game.over ? game.state() : null })); if (data.save) start({ saved: data.save }); if (/[?&]dev\b/.test(location.search)) window.T = { touch, THREE, P, get world() { return world; }, set, ui, MENU, host, audio, hands, models, cam, keys, gov, pace, get game() { return game; }, get state() { return state; }, start, pause, turn, smooth }; window.__ready = true;
 }
 if (window.claude?.hot?.ready) window.claude.hot.ready(boot); else boot(window.claude?.hot?.data ?? {});

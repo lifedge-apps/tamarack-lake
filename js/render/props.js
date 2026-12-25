@@ -42,7 +42,7 @@ void main(){ vUv=uv; vec3 p=position, n=normal; vE=vec4(.5,1.0,0.0,0.0);
   #endif
 }`;
 const FS = /* glsl */`
-varying vec3 vW, vN; varying vec2 vUv; varying vec4 vE; uniform sampler2D tMap, tNrm, tOrm; uniform float uCoat; uniform vec3 uColor, uEmis; uniform vec4 uP; /* rough, metal, normal scale, translucency */ uniform vec4 uR; /* fuzz, moss, can height, uv scale */
+varying vec3 vW, vN; varying vec2 vUv; varying vec4 vE; uniform sampler2D tMap, tNrm, tOrm; uniform float uCoat; uniform vec3 uColor, uEmis; uniform vec4 uP; /* rough, metal, normal scale, translucency */ uniform vec4 uR; /* fuzz, moss, can height, uv scale */ uniform vec2 uSweat; /* how wet his skin shines, how flushed it is */
 #ifdef VCOL
 varying vec3 vC;
 #endif
@@ -68,9 +68,25 @@ void main(){ vec2 u=vUv*uR.w; vec4 t=vec4(1.0);
   if(!gl_FrontFacing) n=-n;
   #endif
   #ifdef NRM
-  n=perturb(n,vW,u,texture(tNrm,u).rg*2.0-1.0,uP.z);
+  vec3 nt=texture(tNrm,u).rgb;
+  #ifdef NGL
+  nt.g=1.0-nt.g;
+  #endif
+  vec3 n0=n; n=perturb(n,vW,u,nt.rg*2.0-1.0,uP.z);
   #endif
   vec3 alb=t.rgb*uColor; float ro=uP.x, me=uP.y, ao=1.0;
+  #ifdef NRO
+  ro*=nt.b;
+  #endif
+  #ifdef RMIN
+  ro=max(ro,RMIN);
+  #endif
+  #ifdef HEAD
+  float inm=step(u.x,.225)*step(.595,u.y); alb*=mix(1.0,.55,inm); /* inside his mouth */
+  #endif
+  #ifdef HIDE
+  float hide=sat((alb.r-alb.b)/max(alb.r,.02)*2.2-.35)*smoothstep(.030,.13,alb.r); { float sw=uSweat.x*hide; ro=mix(ro,.30,sw*.8); alb*=mix(vec3(1.0),vec3(1.06,.86,.80),uSweat.y*hide); }
+  #endif
   #ifdef ORM
   vec4 o=texture(tOrm,u); ro*=o.g; me*=o.b;
   #ifdef ORMAO
@@ -106,7 +122,17 @@ void main(){ vec2 u=vUv*uR.w; vec4 t=vec4(1.0);
   #ifdef GLOW
   { float q=texture(tNoise,vW.xz*2.1+vec2(uTime*.011,vW.y*3.3)).r*.62+texture(tNoise,vW.zx*5.3+vec2(vW.y*4.1,-uTime*.027)).g*.5; q=smoothstep(.38,.80,q); em*=q*q*mix(1.0,.22,smoothstep(-.5,.9,n.y)*(GLOW_TOP)); }
   #endif
-  vec3 c=shade(s,vW,vis,sun)+em; if(room>.5) c+=s.alb*(1.0-s.metal*.6)*s.ao*cabDay(vW,s.n); vec4 r=outc(c,vW,a);
+  vec3 c=shade(s,vW,vis,sun)+em;
+  #ifdef HIDE
+  { float nl=dot(mix(s.n,n0,.6),uSunDir), dl=sat(dot(s.n,uSunDir)); 
+  #ifdef HEAD
+  vec3 w=vec3(smoothstep(-.34,.62,nl),smoothstep(-.15,.69,nl),smoothstep(-.08,.74,nl))*vec3(.80,.50,.38);
+  #else
+  vec3 w=vec3(smoothstep(-.16,.62,nl),smoothstep(-.10,.66,nl),smoothstep(-.07,.70,nl))*vec3(.62,.50,.42); /* an arm is thicker than a nose: hardly any light comes round it */
+  #endif
+  c+=uSunCol*sun*s.alb*hide*max(w-dl*vec3(.78,.49,.38),vec3(0.0)); }
+  #endif
+   if(room>.5) c+=s.alb*(1.0-s.metal*.6)*s.ao*cabDay(vW,s.n); vec4 r=outc(c,vW,a);
   #ifdef VIEWMODEL
   r=vec4(min(c*uExposure,vec3(60.0)),1.0);
   #endif
@@ -114,13 +140,13 @@ void main(){ vec2 u=vUv*uR.w; vec4 t=vec4(1.0);
 const V3 = (c) => new THREE.Vector3(c.r ?? c.x ?? c[0], c.g ?? c.y ?? c[1], c.b ?? c.z ?? c[2]);
 export const vmProj = { value: new THREE.Matrix4() };
 export function propMat(o = {}) {
-  const d = {}; if (o.map) d.MAP = 1; if (o.normalMap) d.NRM = 1; if (o.ormMap) d.ORM = 1; if (o.ormAO) d.ORMAO = 1; if (o.cutout) d.CUT = 1; if (o.instanced) d.INST = 1; if (o.skinned) d.SKIN = 1; if (o.vertexColors) d.VCOL = 1; if (o.viewmodel) d.VIEWMODEL = 1; if (o.sway) d.SWAY = 1; if (o.indoor) d.INDOOR = 1; if (o.glow) d.GLOW = 1; if (o.bend) d.BEND = 1; if (o.double && !o.cutout) d.TWO = 1;
-  const u = { tMap: { value: o.map || null }, tNrm: { value: o.normalMap || null }, tOrm: { value: o.ormMap || null }, uColor: { value: V3(o.color || [1, 1, 1]) }, uEmis: { value: V3(o.emissive || [0, 0, 0]) }, uP: { value: new THREE.Vector4(o.rough ?? 0.8, o.metal ?? 0, o.nscale ?? 1, o.trans ?? 0) }, uR: { value: new THREE.Vector4(o.fuzz ?? 0, o.moss ?? 0, o.vis ?? 1, o.uvScale ?? 1) }, uBend: { value: new THREE.Vector4(...(o.sway || o.bend || [1, 0, 0, 0])) }, uVMP: vmProj, uCoat: { value: o.snow ?? (o.viewmodel ? 0 : o.skinned ? 0.3 : 1) } }; /* what moves and is warm shakes most of its snow off */
+  const d = {}; if (o.map) d.MAP = 1; if (o.normalMap) d.NRM = 1; if (o.ormMap) d.ORM = 1; if (o.ormAO) d.ORMAO = 1; if (o.cutout) d.CUT = 1; if (o.instanced) d.INST = 1; if (o.skinned) d.SKIN = 1; if (o.vertexColors) d.VCOL = 1; if (o.viewmodel) d.VIEWMODEL = 1; if (o.sway) d.SWAY = 1; if (o.indoor) d.INDOOR = 1; if (o.glow) d.GLOW = 1; if (o.bend) d.BEND = 1; if (o.double && !o.cutout) d.TWO = 1; if (o.nro) d.NRO = 1; if (o.rmin) d.RMIN = o.rmin.toFixed(2); /* cloth never shines like wet plastic, whatever its picture says */ if (o.skin) d.HIDE = 1; if (o.head) d.HEAD = 1; if (o.normalMap && (o.ngl ?? o.normalMap.userData?.gl)) d.NGL = 1; /* scanned relief: green points up the picture */
+  const u = { tMap: { value: o.map || null }, tNrm: { value: o.normalMap || null }, tOrm: { value: o.ormMap || null }, uColor: { value: V3(o.color || [1, 1, 1]) }, uEmis: { value: V3(o.emissive || [0, 0, 0]) }, uP: { value: new THREE.Vector4(o.rough ?? 0.8, o.metal ?? 0, o.nscale ?? 1, o.trans ?? 0) }, uR: { value: new THREE.Vector4(o.fuzz ?? 0, o.moss ?? 0, o.vis ?? 1, o.uvScale ?? 1) }, uBend: { value: new THREE.Vector4(...(o.sway || o.bend || [1, 0, 0, 0])) }, uVMP: vmProj, uSweat: { value: new THREE.Vector2(0, 0) }, uCoat: { value: o.snow ?? (o.viewmodel ? 0 : o.skinned ? 0.3 : 1) } }; /* what moves and is warm shakes most of its snow off */
   if (o.glow) d.GLOW_TOP = o.glow === 'coal' ? '0.0' : '1.0';
   const m = makeMat({ name: o.name || 'prop', vs: VS, fs: FS, uniforms: u, defines: d, side: o.double || o.cutout ? THREE.DoubleSide : THREE.FrontSide, cutout: !!o.cutout }); m.userData.o = o; return m;
 }
 export function propDepth(o = {}) { const d = {}; if (o.cutout) d.CUT = 1; if (o.instanced) d.INST = 1; if (o.skinned) d.SKIN = 1; if (o.sway) d.SWAY = 1; return makeDepth({ name: 'propD', vs: VS, fs: `uniform sampler2D tMap; varying vec2 vUv; varying vec4 vE; void main(){ if(vE.y<.5) discard;\n#ifdef CUT\n if(texture(tMap,vUv).a<.45) discard;\n#endif\n gl_FragColor=vec4(1.0); }`, uniforms: { tMap: { value: o.map || null }, uBend: { value: new THREE.Vector4(...(o.sway || [1, 0, 0, 0])) }, uVMP: vmProj }, defines: d, side: THREE.DoubleSide }); }
-export const fromGltf = (m, o = {}) => ({ map: m.map, normalMap: m.normalMap, ormMap: m.roughnessMap || m.metalnessMap, ormAO: !!m.aoMap, color: m.color, rough: m.roughness ?? 0.9, metal: m.metalness ?? 0, cutout: m.alphaTest > 0 || m.alphaMode === 'MASK', ...o });
+export const fromGltf = (m, o = {}) => ({ map: m.map, normalMap: m.normalMap, ngl: !/medical_box/.test(m.name || ''), ormMap: m.roughnessMap || m.metalnessMap, ormAO: !!m.aoMap, color: m.color, rough: m.roughness ?? 0.9, metal: m.metalness ?? 0, cutout: m.alphaTest > 0 || m.alphaMode === 'MASK', ...o });
 
 // float geometry in metres with the node transform applied (source files are quantised)
 export function bakeGeo(mesh, extra) { mesh.updateWorldMatrix(true, false); const src = mesh.geometry, g = new THREE.BufferGeometry(), v = new THREE.Vector3(), M = extra ? extra.clone().multiply(mesh.matrixWorld) : mesh.matrixWorld, Nm = new THREE.Matrix3().getNormalMatrix(M); const P = src.attributes.position, Q = src.attributes.normal, T = src.attributes.uv; const p = new Float32Array(P.count * 3), n = new Float32Array(P.count * 3), u = new Float32Array(P.count * 2); for (let i = 0; i < P.count; i++) { v.fromBufferAttribute(P, i).applyMatrix4(M); p[i * 3] = v.x; p[i * 3 + 1] = v.y; p[i * 3 + 2] = v.z; if (Q) { v.fromBufferAttribute(Q, i).applyMatrix3(Nm).normalize(); n[i * 3] = v.x; n[i * 3 + 1] = v.y; n[i * 3 + 2] = v.z; } if (T) { u[i * 2] = T.getX(i); u[i * 2 + 1] = T.getY(i); } } g.setAttribute('position', new THREE.BufferAttribute(p, 3)); g.setAttribute('normal', new THREE.BufferAttribute(n, 3)); g.setAttribute('uv', new THREE.BufferAttribute(u, 2)); g.setIndex(src.index); g.computeBoundingBox(); g.computeBoundingSphere(); return g; }

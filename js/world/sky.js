@@ -32,11 +32,19 @@ varying vec3 vDir; uniform sampler2D tSky; uniform vec3 aSun, aMoon, aSunDisc, a
 vec3 lut(vec3 d){ d.y=max(d.y,0.0); vec2 p=d.xz/(abs(d.x)+d.y+abs(d.z)); return texture(tSky,(vec2(p.x+p.y,p.y-p.x)*.5+.5)*.992+.004).rgb; }
 float cl(vec2 p){ return texture(tNoise,p).r*.56+texture(tNoise,p*2.13+.17).r*.27+texture(tNoise,p*4.7+.61).g*.17; }
 float clo(vec2 p, float cv){ float n=cl(p); return smoothstep(1.02-cv*1.02, 1.26-cv*.92, n+.42*(texture(tNoise,p*.31+.3).r-.5)+.18); }
-vec3 stars(vec3 d){ float a=aNight.w; mat2 R=mat2(cos(a),sin(a),-sin(a),cos(a)); vec3 q=d; float sl=aLat.x,cl2=aLat.y; q=vec3(q.x,q.y*cl2+q.z*sl,-q.y*sl+q.z*cl2); q.xy=R*q.xy; vec3 s=vec3(0.0);
+vec3 stars(vec3 d){ float a=-aNight.w; /* up in the east, down in the west, round the pole against the clock */ mat2 R=mat2(cos(a),sin(a),-sin(a),cos(a)); vec3 q=d; float sl=aLat.x,cl2=aLat.y; q=vec3(q.x,q.y*cl2+q.z*sl,-q.y*sl+q.z*cl2); q.xy=R*q.xy; vec3 s=vec3(0.0);
   vec3 ab=abs(q); vec2 uv; float f; if(ab.x>ab.y&&ab.x>ab.z){uv=q.yz/ab.x;f=q.x>0.0?1.0:2.0;} else if(ab.y>ab.z){uv=q.xz/ab.y;f=q.y>0.0?3.0:4.0;} else {uv=q.xy/ab.z;f=q.z>0.0?5.0:6.0;}
   for(int k=0;k<2;k++){ float sc=k==0?46.0:110.0; vec2 g=uv*sc, c=floor(g); float h=h21(c+f*57.0+float(k)*131.0); if(h>(k==0?.90:.86)){ vec2 o=vec2(h21(c+f+3.1),h21(c+f+9.7))*.7+.15; float r=length(g-c-o)/sc*760.0; float m=pow(h21(c+f*3.0+5.5),9.0)*2.6+.10; m*=k==0?1.0:.4; float tw=.8+.2*sin(uTime*(3.0+h*9.0)+h*90.0); s+=mix(vec3(1.0,.82,.66),vec3(.72,.83,1.0),h21(c+1.7))*m*tw*exp(-r*r*1.5); } }
   vec3 ax=vec3(.6226,.3816,.6829), e1=normalize(cross(ax,vec3(0,1,0))), e2=cross(ax,e1); float lat=dot(q,ax); vec2 mq=vec2(atan(dot(q,e1),dot(q,e2))/6.28318,lat); float mw=exp(-pow(lat*3.1,2.0)); float n=textureLod(tNoise,mq*vec2(4.0,.75),0.0).r, n2=textureLod(tNoise,mq*vec2(13.0,2.4),0.0).g; s+=vec3(.55,.62,.82)*mw*(n*n*1.5)*(.35+n2)*.085; return s; }
 vec3 aurora(vec3 d){ if(d.y<.04) return vec3(0.0); vec3 o=vec3(0.0); float dith=fract(52.98*fract(dot(gl_FragCoord.xy,vec2(.0671,.00584)))); for(int i=0;i<14;i++){ float h=(float(i)+dith)/14.0; float y=1.0+h*.9; vec2 p=d.xz/(d.y+.10)*y; float south=smoothstep(.8,-.4,p.y); if(south<=0.0) continue; float n=texture(tNoise,vec2(p.x*.045+uTime*.0011,p.y*.022+uTime*.0004)).r; float band=exp(-pow((n-.5)*33.0,2.0))+.4*exp(-pow((n-.585)*48.0,2.0)); float ray=.16+1.5*pow(texture(tNoise,vec2(p.x*.95+n*3.0,.37+uTime*.0045)).g,2.0); vec3 c=mix(vec3(.10,.95,.42),vec3(.42,.16,.72),smoothstep(.22,.95,h)); o+=c*band*ray*exp(-h*2.1)*(1.0-exp(-h*16.0))*south; } return o*smoothstep(.04,.22,d.y)*smoothstep(1.2,-.5,d.z)*.052; }
+/* the stroke itself: a jagged line from the cloud to the ground, with a few forks that give out on the way */
+float bh(float n){ return fract(sin(n*12.9898+4.137)*43758.5453); }
+float bj(float y, float s){ float o=0.0, a=.060, f=7.0; for(int i=0;i<4;i++){ float q=y*f+s, k=floor(q); o+=(mix(bh(k),bh(k+1.0),q-k)-.5)*a; a*=.46; f*=2.3; s+=7.3; } return o; }
+float bl(float d, float w){ return smoothstep(w,w*.25,d)*5.0+w*.35/(d+w*.9); }
+vec3 stroke(vec3 d){ vec3 b=normalize(vec3(aBolt.x,0.0,aBolt.z)), r=vec3(-b.z,0.0,b.x); float q=dot(d,b); if(q<.3||d.y<-.01) return vec3(0.0); float X=dot(d,r)/q, Y=d.y/q, top=aBolt.y/sqrt(max(1.0-aBolt.y*aBolt.y,.05))+.16, s=floor(aBolt.x*613.0)+floor(aBolt.z*389.0)*1.7; if(abs(X)>.6||Y>top) return vec3(0.0);
+  float w=.0026, I=bl(abs(X-bj(Y,s)),w)*smoothstep(top,top-.10,Y);
+  for(int k=0;k<4;k++){ float h=bh(s+float(k)*3.7), y0=top*(.92-.2*float(k)), l=top*(.22+.34*bh(h*91.0)), t=(y0-Y)/l; if(t<0.0||t>1.0) continue; float e=s+float(k)*19.0, x=bj(y0,s)+(y0-Y)*(h<.5?-1.0:1.0)*(.35+.6*bh(h*57.0))+bj(Y*1.4,e)-bj(y0*1.4,e); I+=bl(abs(X-x),w*.6)*(1.0-t)*.55; }
+  return vec3(.78,.86,1.0)*I; }
 void main(){
   vec3 d=normalize(vDir); vec3 dd=normalize(vec3(d.x,max(d.y,.0),d.z)); vec3 c=lut(dd); float up=max(d.y,0.0);
   float cover=aCloud.x; vec2 p=dd.xz/(dd.y+.11); float dens=0.0; vec3 cc=vec3(0.0); float mu=dot(d,aSun);
@@ -48,7 +56,7 @@ void main(){
     c+=(aMoonCol*.0045*pow(sat(mm),900.0)+aMoonCol*.0009*pow(sat(mm),40.0))*open; c+=st*(1.0-ca)*open;
     float sd=smoothstep(.99995,.99998,mu); c+=aSunDisc*sd*(1.0-ca)*(1.0-aPar.w); c+=aSunDisc*.0006*pow(sat(mu),220.0)*(1.0-ca*.7); }
   c=mix(c,cc,ca); if(aBolt.w>.001){ float b=pow(sat(dot(dd,normalize(aBolt.xyz))),5.0); c+=vec3(.75,.82,1.0)*aBolt.w*(b*(.35+dens)+.12); }
-  c=mix(c,lut(normalize(vec3(d.x,.02,d.z))),sat(1.0-exp(-uFog.x*1500.0*exp(-up*26.0)))*smoothstep(.22,.0,d.y));
+  c=mix(c,lut(normalize(vec3(d.x,.02,d.z))),sat(1.0-exp(-uFog.x*1500.0*exp(-up*26.0)))*smoothstep(.22,.0,d.y)); if(aBolt.w>.001) c+=stroke(d)*aBolt.w*1.1;
   gl_FragColor=vec4(min(c*uExposure,vec3(60.0)),1.0);
 }`;
 

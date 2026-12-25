@@ -107,7 +107,7 @@ const glassy = (m, k) => { m.transparent = true; m.depthWrite = false; m.blendin
 export class Kit {
   constructor(assets) { this.A = assets; this.T = {}; this.M = {}; this.X = {}; }
   tile(n) { return this.T[n] ||= CROPS[n] ? this.crop(...CROPS[n]) : TILES[n] ? paintTile(...TILES[n]) : n === 'atlas' ? paintAtlas() : this.X[n](); }
-  crop(sheet, cols, rows, i, n = 512) { const out = {}; for (const [k, s, srgb] of [['map', '_c', true], ['normalMap', '_n', false]]) { const im = this.A.tex[sheet + s].image, w = im.width / cols, h = im.height / rows, c = cv(n, n), x = c.getContext('2d'); x.drawImage(im, (i % cols) * w, Math.floor(i / cols) * h, w, h, 0, 0, n, n); const t = new THREE.CanvasTexture(c); t.flipY = false; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.colorSpace = srgb ? THREE.SRGBColorSpace : THREE.NoColorSpace; t.anisotropy = 4; t.minFilter = THREE.LinearMipmapLinearFilter; t.premultiplyAlpha = false; out[k] = t; } return out; }
+  crop(sheet, cols, rows, i, n = 512) { const out = {}; for (const [k, s, srgb] of [['map', '_c', true], ['normalMap', '_n', false]]) { const im = this.A.tex[sheet + s].image, w = im.width / cols, h = im.height / rows, c = cv(n, n), x = c.getContext('2d'); x.drawImage(im, (i % cols) * w, Math.floor(i / cols) * h, w, h, 0, 0, n, n); const t = new THREE.CanvasTexture(c); t.flipY = false; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.colorSpace = srgb ? THREE.SRGBColorSpace : THREE.NoColorSpace; t.anisotropy = 4; t.minFilter = THREE.LinearMipmapLinearFilter; t.premultiplyAlpha = false; out[k] = t; } out.ngl = 1; return out; } // every sheet that gets cut up here is a scan: green points up
   def(name, f) { this.X[name] = f; }
   mat(name) {
     if (this.M[name]) return this.M[name]; const inn = name.endsWith('In') && name !== 'birchIn', n = inn ? name.slice(0, -2) : name, ex = { name: 'mdl_' + name, vertexColors: true, ...(inn ? { indoor: true, vis: 0.15 } : {}) }, A = this.A.tex, at = () => this.tile('atlas'); let m;
@@ -117,7 +117,7 @@ export class Kit {
       case 'soft': m = propMat({ ...at(), rough: 1, metal: 1, double: true, trans: 0.45, ...ex }); break;
       case 'fuzzy': m = propMat({ ...at(), rough: 1, metal: 0, double: true, fuzz: 0.7, ...ex }); break;
       case 'atlasCut': m = propMat({ ...at(), rough: 1, metal: 1, cutout: true, ...ex }); break;
-      case 'cards': m = propMat({ map: A.cards_c, normalMap: A.cards_n, rough: 0.8, trans: 0.4, nscale: 0.6, cutout: true, color: [1.12, 1.02, 0.70], ...ex }); break;
+      case 'cards': m = propMat({ map: A.cards_c, normalMap: A.cards_n, ngl: this.A.sheet === 'cards_au' ? 0 : 1, rough: 0.8, trans: 0.4, nscale: 0.6, cutout: true, color: [1.12, 1.02, 0.70], ...ex }); break;
       case 'barkPine': case 'barkFir': case 'barkMaple': case 'barkCedar': m = propMat({ ...this.tile(n), rough: 0.92, nscale: 1.2, moss: inn ? 0 : 0.25, color: n === 'barkCedar' ? [2.1, 2.0, 1.9] : [1.25, 1.2, 1.12], ...ex }); break;
       case 'barkBirch': m = propMat({ ...this.tile(n), rough: 0.7, ...ex }); break;
       case 'peeled': m = propMat({ ...this.tile(n), rough: 0.66, ...ex }); break;
@@ -126,9 +126,9 @@ export class Kit {
       case 'grey': m = propMat({ ...this.tile(n), rough: 0.86, moss: inn ? 0 : 0.35, ...ex }); break;
       case 'shake': m = propMat({ ...this.tile('grey'), rough: 0.9, moss: 0.95, nscale: 1.3, ...ex }); break;
       case 'mortar': m = propMat({ ...this.tile(n), rough: 0.95, ...ex }); break;
-      case 'planks': m = propMat({ map: A.planks_c, normalMap: A.planks_n, rough: 0.8, color: [1.9, 1.8, 1.65], ...ex }); break;
+      case 'planks': m = propMat({ map: A.planks_c, normalMap: A.planks_n, ngl: 1, rough: 0.8, color: [1.9, 1.8, 1.65], ...ex }); break;
       case 'rope': m = propMat({ ...this.tile(n), rough: 0.9, ...ex }); break;
-      case 'wool': m = propMat({ map: A.wool_c, normalMap: A.wool_n, rough: 0.95, fuzz: 0.6, color: [2.4, 2.4, 2.4], double: true, ...ex }); break;
+      case 'wool': m = propMat({ map: A.wool_c, normalMap: A.wool_n, ngl: 1, rough: 0.95, fuzz: 0.6, color: [2.4, 2.4, 2.4], double: true, ...ex }); break;
       case 'cloth': m = propMat({ ...this.tile(n), rough: 0.7, trans: 0.35, double: true, ...ex }); break;
       case 'rock': m = propMat({ ...this.tile(n), rough: 0.85, nscale: 1.1, moss: 0.3, color: [1.25, 1.22, 1.2], ...ex }); break;
       case 'mud': m = propMat({ ...this.tile('mudT'), rough: 0.88, nscale: 1.0, ...ex }); break;

@@ -1,6 +1,7 @@
 // Field notes: what to do next, what has been found, what the weather is up to.
 import { ITEMS } from './items.js';
 import { POI } from '../world/land.js';
+import { Guide } from './guide.js';
 
 const KEEP = ['fish_dried', 'jerky', 'nuts', 'beans', 'granola', 'cranberries', 'hips'];
 export const OBJECTIVES = [
@@ -58,15 +59,15 @@ const season = (g) => { const hot = g.hot, L = g.life, own = (L.goals || []).fil
 ]; };
 
 export class Journal {
-  constructor(game, saved) { this.g = game; this.goals = game.season ? season(game) : OBJECTIVES; this.papers = game.season ? game.life.papers || {} : NOTES; this.done = saved?.done || {}; this.notes = saved?.notes || []; this.log = saved?.log || [game.season ? { d: 1, h: 10, t: game.life.first || 'The helicopter went back over the ridge and took the noise with it. Ninety days. I have what I carried off, and what I can find.' } : { d: 1, h: 13.5, t: DAYS[1] }]; this.last = saved?.last || 1; this.t = 0; }
-  save() { return { done: this.done, notes: this.notes, log: this.log, last: this.last }; }
+  constructor(game, saved) { this.g = game; this.goals = game.season ? season(game) : OBJECTIVES; this.papers = game.season ? game.life.papers || {} : NOTES; this.done = saved?.done || {}; this.notes = saved?.notes || []; this.log = saved?.log || [game.season ? { d: 1, h: 10, t: game.life.first || 'The helicopter went back over the ridge and took the noise with it. Ninety days. I have what I carried off, and what I can find.' } : { d: 1, h: 13.5, t: DAYS[1] }]; this.last = saved?.last || 1; this.t = 0; this.guide = new Guide(game, saved?.guide, !!saved && !saved.guide); }
+  save() { return { done: this.done, notes: this.notes, log: this.log, last: this.last, guide: this.guide.save() }; }
   active(n = 3) { if (this.g.season && this.g.day > 90) return this.goals.filter((o) => o.id === 'last' && !this.done.last); return this.goals.filter((o) => !this.done[o.id] && (!o.day || this.g.day >= o.day)).slice(0, n); }
   at(o) { return (o.id === 'last' && this.g.plane?.pad) || POI[o.at]; } // where a goal is to be found
   quiet(l) { for (const id of l) if (id && !this.done[id]) this.done[id] = this.g.t; }
   addNote(k) { if (!this.notes.includes(k)) this.notes.push(k); }
   write(text, day) { if (text) this.log.push({ d: day || this.g.day, h: day ? 21.5 : this.g.hour, t: text }); if (this.log.length > (this.g.season ? 130 : 60)) this.log.splice(1, 1); }
   turn() { this.last = Math.max(this.last, this.g.day); } // a day that was handed over has already been written up
-  on(ev, e = {}) { for (const o of this.goals) if (!this.done[o.id] && o.on[ev]?.(this.g, e)) { this.done[o.id] = this.g.t; this.g.objective(o); } }
-  update(dt) { this.t -= dt; if (this.t > 0) return; this.t = 1; this.on('tick'); const g = this.g; if (g.day > this.last && g.hour > 6.2) { this.last = g.day; if (!g.season) this.write(DAYS[Math.min(g.day, DAYS.length - 1)]); else { const cl = g.season.cl; this.write(`${cl.date(g.day).s}. ${cl.words(g.day)}.`); } g.newDay(); } }
+  on(ev, e = {}) { if (ev !== 'tick') this.guide.on(ev, e); for (const o of this.goals) if (!this.done[o.id] && o.on[ev]?.(this.g, e)) { this.done[o.id] = this.g.t; this.g.objective(o); } }
+  update(dt) { this.guide.update(dt); this.t -= dt; if (this.t > 0) return; this.t = 1; this.on('tick'); const g = this.g; if (g.day > this.last && g.hour > 6.2) { this.last = g.day; if (!g.season) this.write(DAYS[Math.min(g.day, DAYS.length - 1)]); else { const cl = g.season.cl; this.write(`${cl.date(g.day).s}. ${cl.words(g.day)}.`); } g.newDay(); } }
   progress() { return { done: Object.keys(this.done).length, all: this.goals.length }; }
 }

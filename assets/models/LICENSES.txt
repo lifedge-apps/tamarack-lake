@@ -12,11 +12,23 @@ Ground, bark, leaf, plank and wool surfaces in assets/tex
 Animals (files whose names start with wild_)
   Made for this game.
 
-The man and his gloves (man.json, hand.json)
+The man (man_head.json, man_mi.json, man_ak.json, man_au.json, hand_au.json)
+  Built from people in the Microsoft Rocketbox avatar library, https://github.com/microsoft/Microsoft-Rocketbox,
+  with new clothes, beard, hair, hats, colors and bones made for this game. MIT licence, text below:
+
+  Copyright (c) 2020 Microsoft
+
+His movements (moves.json)
+  Partly recorded from real people, then fitted to him and reworked for this game. The recorded data used in this
+  project was obtained from mocap.cs.cmu.edu. The database was created with funding from NSF EIA-0196217.
+
+His gloves in first person (hand.json)
   Made for this game. The joint positions inside the gloves follow the hand in WebXR Input Profiles,
   https://github.com/immersive-web/webxr-input-profiles, MIT licence:
 
   Copyright (c) 2019 Amazon
+
+The MIT licence
 
   Permission is hereby granted, free of charge, to any person obtaining a copy of this software and associated
   documentation files (the "Software"), to deal in the Software without restriction, including without limitation the

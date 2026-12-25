@@ -243,6 +243,7 @@ export class AudioEngine {
     const c = this.ctx, t0 = c.currentTime + Math.max(0, delay), src = c.createBufferSource(), r = clamp(rate * (1 + (this.rnd() * 2 - 1) * (D?.[3] || 0)), .25, 4), k = this._gain(D, seg, level), n = this._chain({ pos, ref, max, wet: wet ?? D?.[4] ?? 1, bus, base: gain * k, lp, eq: eq || seg.d < .2, flat, pan });
     src.buffer = seg.buf; src.playbackRate.value = r; const env = gainNode(c); src.connect(env); env.connect(n.g); src.start(t0, Math.max(0, seg.t), seg.d); this.voices++;
     let over = false; const end = () => { if (over) return; over = true; this.voices--; src.disconnect(); env.disconnect(); this._drop(n); }; src.onended = end;
+    this.heard?.(name, pos, delay || 0); // the field guide listens, too
     if (!quiet) this._say(name, pos, delay);
     return { name, duration: seg.d / r, get ended() { return over; }, set: (o) => { if (over) return; const q = spot(o?.pos); if (q && n.pos) n.pos = q; if (o.gain !== undefined) n.base = Math.max(0, o.gain) * k; if (o.rate) glide(src.playbackRate, clamp(o.rate, .25, 4), c.currentTime, .05); this._place(n); }, stop: (f = .06) => { if (over) return; env.gain.setTargetAtTime(0, c.currentTime, Math.max(.004, f / 4)); try { src.stop(c.currentTime + f * 1.3); } catch (_) { /* already stopped */ } } };
   }
@@ -282,6 +283,7 @@ export class AudioEngine {
   }
   // lightning at a distance in metres, azimuth as (cos, sin) in x/z. The sound arrives when it should: about three seconds a kilometre
   thunder(distance = 1500, azimuth = 0) {
+    this.heard?.('thunder', null, distance / 343, distance);
     if (!this.ready) return; try {
       const d = clamp(distance, 25, 26000), t = d / 343, L = this.L, r = this.rnd, fc = clamp(14000 * Math.exp(-d / 950), 210, 14000), a = Math.pow(520 / (520 + d), .82), near = 1 - smooth(500, 1500, d);
       const strike = (t0) => { // nodes are made when the sound arrives, not when the flash does

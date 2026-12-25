@@ -14,7 +14,7 @@ There are two ways to play it.
 **https://lifedge-apps.github.io/tamarack-lake/**
 
 It runs in the browser, with nothing to install and no account. It needs WebGL 2, which every current browser has. The
-first start downloads about 40 MB on a computer and about 25 MB on a phone, which gets smaller pictures.
+first start downloads about 52 MB on a computer and about 26 MB on a phone, which gets smaller pictures.
 
 ## Put it on a phone or tablet like an app
 
@@ -40,8 +40,8 @@ python3 -m http.server 8000
 Then open http://localhost:8000. Add `?app` to see it the way it looks on a home screen, and `?sw` to switch on the part
 that keeps the game on the device.
 
-It has been tested in Chrome and in Safari's engine on a Mac, and with both pretending to be phones and tablets. It has not
-been tried on a real phone, or in Edge or Firefox.
+It has been tested in Chrome and in Safari's engine on a Mac, and with both pretending to be phones and tablets. An earlier
+version has been played on a Samsung phone. It has not been tried on a real iPhone or iPad, or in Edge or Firefox.
 
 ## Ninety days
 
@@ -59,6 +59,15 @@ been tried on a real phone, or in Edge or Firefox.
 | Redwall Gorge, Australia | October 1 to December 29 | Heat and thirst, then the storms. A crocodile in the waterhole, snakes in the grass. |
 
 Nobody dies in this version. When you cannot go on, you press the button on the radio and the helicopter comes.
+
+## What you learn on the way
+
+The field guide (L on a keyboard, the book in the journal on a phone) starts empty. It fills with what you meet: trees and
+plants, animals, fish, stars, and the skills that keep you alive, such as splitting wood, reading the sky or keeping food
+away from bears. Each page says how to know a thing, what it is good for, and what you can try yourself outside. There are
+small challenges too, such as skipping a stone ten times, and none of them has to be done.
+
+It is a game, not a survival course. Never eat a wild plant because a game showed it to you.
 
 ## Controls on a computer
 
@@ -80,6 +89,7 @@ Nobody dies in this version. When you cannot go on, you press the button on the 
 | X | Put away, cancel |
 | T | Rest or sleep |
 | H | What to do next |
+| L | Field guide |
 | Esc or P | Pause, save, settings, full screen |
 
 ## Controls on a phone or tablet
@@ -111,8 +121,9 @@ minutes to 4 hours.
 
 ## Settings
 
-Low suits built-in graphics, High a dedicated graphics chip. The game picks a preset the first time, and "Hold 60 frames
-a second" lowers the resolution a little when a scene is heavy. Advice, captions for sounds, softer lightning, interface
+Low suits built-in graphics, High a dedicated graphics chip. On phones and tablets the choices are Smooth, Balanced and
+Beautiful. The game runs a short trial the first time and picks one, and it lowers the resolution a little when a scene is
+heavy. Advice, captions for sounds, softer lightning, interface
 size, left-handed buttons and metric units are in Settings too.
 
 ## What is in the folder
@@ -144,6 +155,10 @@ games are not touched. Without step 2 nobody would get the new files.
 
 - Props and many surfaces: [Poly Haven](https://polyhaven.com), CC0.
 - Ground, bark, leaf and cloth surfaces: [ambientCG](https://ambientcg.com), CC0.
+- The man: built on a body and face from [Microsoft Rocketbox](https://github.com/microsoft/Microsoft-Rocketbox), MIT,
+  © 2020 Microsoft. His three outfits, beard, expressions and hands were made for this game.
+- His walk, run and many of his gestures: recordings from the [CMU Graphics Lab Motion Capture
+  Database](http://mocap.cs.cmu.edu), free to use. It was created with funding from NSF EIA-0196217.
 - The bones of his hands: [WebXR Input Profiles](https://github.com/immersive-web/webxr-input-profiles), MIT, © 2019 Amazon.
 - Wildlife and weather recordings: National Park Service, public domain, from the
   [Yellowstone](https://www.nps.gov/yell/learn/photosmultimedia/soundlibrary.htm),
@@ -153,8 +168,8 @@ games are not touched. Without step 2 nobody would get the new files.
 - [three.js](https://threejs.org), MIT. The upscaling step follows
   [AMD FidelityFX Super Resolution 1.0](https://github.com/GPUOpen-Effects/FidelityFX-FSR), MIT.
 - [National Park](https://fonts.google.com/specimen/National+Park) typeface, SIL Open Font License.
-- Terrain, trees, water, sky, lighting, animals and their behaviour, the man, canoe, plane, helicopter, cabin, most items,
-  music, interface and code were made for this game.
+- Terrain, trees, water, sky, lighting, animals and their behaviour, clothes, canoe, plane, helicopter, cabin, most items,
+  music, interface, the drawings in the field guide and code were made for this game.
 
 Full licence texts sit beside the files they cover: `vendor/*.LICENSE.txt`, `assets/fonts/OFL.txt`,
 `assets/models/LICENSES.txt`, `assets/audio/CREDITS.txt`.

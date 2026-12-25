@@ -34,7 +34,7 @@ html.touch .thumbs { display: block; }
 .tb.lamp { right: calc(5.1rem + var(--sr)); bottom: calc(9.1rem + var(--sb)); }
 .tb.pausebtn { right: calc(.7rem + var(--sr)); top: calc(.6rem + var(--st)); }
 .ttop { position: absolute; right: calc(4.1rem + var(--sr)); top: calc(.6rem + var(--st)); display: flex; gap: .4rem; }
-.ttop .tb { position: static; } .ttop .tb, .tb.pausebtn { width: 2.9rem; height: 2.9rem; border-radius: 6px; }
+.ttop .tb { position: static; } .ttop .tb.pack { position: relative; } .tb.pack.news::after { content: ''; position: absolute; right: .25rem; top: .25rem; width: .62rem; height: .62rem; border-radius: 50%; background: #f0b840; border: 1.5px solid rgba(16,19,14,.75); } .ttop .tb, .tb.pausebtn { width: 2.9rem; height: 2.9rem; border-radius: 6px; }
 /* left-handed: the same picture in a mirror */
 html.lefty .stick:not(.on) { left: auto; right: calc(1.6rem + var(--sr)); }
 html.lefty .tb.main { right: auto; left: calc(1.1rem + var(--sl)); } html.lefty .tb.alt { right: auto; left: calc(6.7rem + var(--sl)); } html.lefty .tb.third { right: auto; left: calc(5.6rem + var(--sl)); } html.lefty :is(.tb.duck, .tb.lamp) { right: auto; left: calc(5.1rem + var(--sl)); } html.lefty .tb.jump { right: auto; left: calc(1.35rem + var(--sl)); }
@@ -98,7 +98,7 @@ html.touch #load .label { left: calc(clamp(1.2rem, 5vw, 4rem) + var(--sl)); bott
 @media (max-height: 520px) {
   html.touch .sheet > header { padding: .55rem .9rem .15rem 1.2rem; } html.touch .sheet h2 { font-size: 1.3rem; }
   html.touch .cols:not(.jr) { grid-template-columns: 1fr 16.5rem; grid-template-rows: 1fr; } html.touch .side { margin: .3rem 1.1rem 1.1rem .3rem; padding: 0 0 0 1rem; border-left: 1px solid var(--hair); border-top: 0; max-height: none; } html.touch .side .big { display: none; }
-  html.touch .cols > .main { padding: .2rem 0 0 1.2rem; } html.touch .cols.jr { grid-template-columns: 9.5rem 1fr; grid-template-rows: 1fr; } html.touch .jnav { flex-direction: column; flex-wrap: nowrap; padding: .2rem 0 1rem 1.1rem; overflow: auto; } html.touch .cols > .main.scroll { padding: .2rem 1.2rem 1rem; }
+  html.touch .cols > .main { padding: .2rem 0 0 1.2rem; } html.touch .cols.jr { grid-template-columns: 10.6rem 1fr; grid-template-rows: 1fr; } html.touch .jnav { flex-direction: column; flex-wrap: nowrap; padding: .2rem 0 1rem 1rem; overflow: auto; } html.touch .jnav button { padding: 0 .7rem; white-space: nowrap; } html.touch .cols > .main.scroll { padding: .2rem 1.2rem 1rem; }
   html.touch .tabs button { padding: 0 .75rem; } html.touch .scroll { padding: .2rem 1.2rem .9rem; } html.touch .prose { padding: .2rem 1.4rem 1.2rem; } html.touch .mapwrap { margin: .1rem .9rem .9rem; }
   html.touch #over.intro p { font-size: 1.05rem; line-height: 1.45; } html.touch #over.intro .btn { margin-top: 1rem; } html.touch #over.intro p + p { margin-top: .6rem; }
   html.touch .stats { grid-template-columns: 1fr 1fr; margin: .8rem 0 .2rem; } html.touch .stats div { padding: .22rem 0; } html.touch .endcard h1 { font-size: 1.9rem; } html.touch .endcard > p { font-size: 1.02rem; margin-top: .35rem; } html.touch .endcard { width: min(40rem, 100%); }

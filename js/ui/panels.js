@@ -4,7 +4,6 @@ import { ITEMS, RECIPES, BUILDS, FISH, name, label, fits } from '../game/items.j
 import { FUELS, TINDERS } from '../game/fire.js';
 import { plan } from './season-ui.js';
 import { SKILLS } from '../game/survival.js';
-import { field } from '../ai/animals.js';
 import { clamp } from '../util.js';
 
 export const TABS = [['pack', 'pack', 'Pack', 'Tab'], ['craft', 'craft', 'Craft', 'K'], ['build', 'hammer', 'Build', 'B'], ['map', 'map', 'Map', 'M'], ['journal', 'book', 'Journal', 'J'], ['plan', 'cal', 'Plan', 'N']];
@@ -57,16 +56,18 @@ function map(ui, g) {
 }
 
 // ---- journal ----
-let page = 'goals';
 function journal(ui, g) {
+  let page = ui.jpage || 'goals';
   const J = g.journal, body = h('div', { class: 'main scroll jbody', tabindex: '-1' }), nav = h('nav', { class: 'jnav' }); const P = {
     goals: ['Goals', () => { const act = J.active(4); return [h('h3', {}, 'What to do next'), act.map((o, i) => h('div', { class: 'goal' + (i ? '' : ' first') }, h('b', {}, o.t), h('p', {}, ui.plain(o.d)))), h('h3', {}, 'Sky'), h('p', {}, g.world.weather.forecast(g.t)), Object.keys(J.done).length ? [h('h3', {}, 'Done'), h('ul', { class: 'done' }, J.goals.filter((o) => J.done[o.id]).map((o) => h('li', {}, icon('check'), o.t, h('small', {}, ui.when(J.done[o.id])))))] : null]; }],
+    guide: ['Field guide', () => ui.guidePage(g, turn)],
+    dares: ['Challenges', () => ui.daresPage(g)],
     log: ['Diary', () => J.log.slice().reverse().map((l) => h('div', { class: 'entry' }, h('small', {}, `Day ${l.d}, ${ui.clock(l.h)}`), h('p', {}, l.t)))],
     notes: ['Papers', () => (J.notes.length ? J.notes.filter((k) => J.papers[k]).map((k) => h('div', { class: 'entry' }, h('h3', {}, J.papers[k].t), J.papers[k].b.split('\n\n').map((t) => h('p', {}, t)))) : h('p', { class: 'soft' }, 'Anything you find written down will be kept here.'))],
-    wild: ['Wildlife', () => { const seen = g.animals.seen, FIELD = field(); return [h('p', { class: 'lead' }, `${seen.size} of ${FIELD.length} recorded. Get close enough for a good look, and keep still.`), h('ul', { class: 'field' }, FIELD.map((f) => { const on = seen.has(f.k) || seen.has(f.n); return h('li', { class: on ? 'on' : '' }, icon(on ? 'check' : 'paw'), on ? f.n : 'Not seen yet'); }))]; }],
     skills: ['Skills', () => Object.entries(SKILLS).map(([k, n]) => { const l = g.body.lvl(k); return h('div', { class: 'skill' }, h('b', {}, n), h('span', {}, 'Level ' + l), meter(g.body.prog(k)), h('p', {}, { fire: 'Better odds of a spark taking, and fuel lasts a little longer.', fish: 'More bites, more time to strike, and a stronger line hand.', forage: 'Now and then you find one more.', wood: 'Faster work, longer edges, and lighter building costs from level 3.', cook: 'A wider window before food burns.', track: 'Better snares, and animals let you come closer.' }[k])); })],
   };
-  const draw = () => { fill(nav, Object.entries(P).map(([k, [t]]) => h('button', { class: k === page ? 'on' : '', onclick: () => { page = k; draw(); body.scrollTop = 0; ui.audio?.play('page', { gain: 0.5 }); } }, t))); fill(body, P[page][1]()); }; return { el: h('div', { class: 'cols jr' }, nav, body), update: (f) => { if (f) draw(); }, focus: () => nav.querySelector('.on') };
+  const turn = (top) => { draw(); if (top) { body.scrollTop = 0; const a = body.querySelector('[data-k="back"], .fgs .on'); a?.focus({ preventScroll: true }); } };
+  const draw = () => { page = P[ui.jpage] ? ui.jpage : page; if (page === 'guide' && ui.gp?.id) g.journal.guide.read(ui.gp.id); const nw = g.journal.guide.fresh.length; fill(nav, Object.entries(P).map(([k, [t]]) => h('button', { class: k === page ? 'on' : '', onclick: () => { ui.jpage = k; if (k === 'guide' && ui.gp) ui.gp.id = null; draw(); body.scrollTop = 0; ui.audio?.play('page', { gain: 0.5 }); } }, t, k === 'guide' && nw ? h('em', {}, String(nw)) : null))); fill(body, P[page][1]()); }; return { el: h('div', { class: 'cols jr' }, nav, body), update: (f) => { if (f) draw(); }, focus: () => nav.querySelector('.on') };
 }
 
 // ---- fire ----
@@ -82,7 +83,7 @@ function fire(ui, g, f) {
   const sig = () => [f.lit, f.fuel < 20, f.canTake('stick'), g.inv.s.map((q) => q.id + q.n + (q.water || '') + (q.clean || '')).join(), f.slots.map((s) => (s ? s.id + Math.round(s.t / s.T * 50) : '-')).join(), f.pot ? f.pot.id + Math.round(f.pot.t / f.pot.T * 50) + f.pot.cups : '', tinder, g.torchLit, Math.round((g.world.w.wind || 0) * 12), Math.round((g.world.w.rain || 0) * 12)].join('|');
   const el = ui.box(f.label, h('div', { class: 'scroll firep' }, h('div', { class: 'fuelrow' }, fm, h('div', {}, ft, warm)), feed, light, cook, water, foot), { sub: state, cls: 'fire' });
   const cooking = () => f.lit && (f.slots.some((s) => s && s.t < s.T) || (!!f.pot && f.pot.t < f.pot.T));
-  return { el, live: true, focus: () => el.querySelector('.chip:not(:disabled)'), update: (first) => { if (!g.fires.list.includes(f)) return ui.closePanels(); put(state, f.state); fm.set(f.fuel / Math.min(f.K.max, 360), 'meter fuel'); put(ft, f.fuel > 0 ? `${ui.dur(f.hours)} of fuel` : 'No fuel laid'); const W = g.env.fireW || 0; put(warm, !f.lit ? '' : W > 170 ? 'You are as close as you want to be' : W > 70 ? 'Good warmth from here' : 'Too far away to feel much'); if (first || !same(el, sig())) { keepFocus(el, () => { for (const k in draws) draws[k](); fill(foot, cooking() ? btn('Wait until it is ready', () => g.waitBy(f), { cls: 'main', k: 'wait' }) : null, btn('Rest beside it', () => ui.openSleep('rest')), f.lit || f.ember > 0.15 ? btn('Put it out', () => { const n = f.douse(); if (n) g.gain('charcoal', n); g.dirty = true; }) : null); }); } } };
+  return { el, live: true, fire: f, focus: () => el.querySelector('.chip:not(:disabled)'), update: (first) => { if (!g.fires.list.includes(f)) return ui.closePanels(); put(state, f.state); fm.set(f.fuel / Math.min(f.K.max, 360), 'meter fuel'); put(ft, f.fuel > 0 ? `${ui.dur(f.hours)} of fuel` : 'No fuel laid'); const W = g.env.fireW || 0; put(warm, !f.lit ? '' : W > 170 ? 'You are as close as you want to be' : W > 70 ? 'Good warmth from here' : 'Too far away to feel much'); if (first || !same(el, sig())) { keepFocus(el, () => { for (const k in draws) draws[k](); fill(foot, cooking() ? btn('Wait until it is ready', () => g.waitBy(f), { cls: 'main', k: 'wait' }) : null, btn('Rest beside it', () => ui.openSleep('rest')), f.lit || f.ember > 0.15 ? btn('Put it out', () => { const n = f.douse(); if (n) g.gain('charcoal', n); g.dirty = true; }) : null); }); } } };
 }
 
 // ---- drying rack ----

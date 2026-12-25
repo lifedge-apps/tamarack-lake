@@ -9,6 +9,7 @@ import { spec } from '../game/build.js';
 import { DIFF, SKILLS } from '../game/survival.js';
 import { SeasonUI } from './season-ui.js';
 import { AskUI } from './ask-ui.js';
+import { GuideUI } from './guide-ui.js';
 import { LAST } from '../game/season-core.js';
 import { W as Here } from '../world/worlds/index.js';
 import { clamp } from '../util.js';
@@ -41,7 +42,7 @@ export class UI {
   setAtlas(a) { this.atlas = a; document.documentElement.style.setProperty('--atlas', `url(${a.url})`); document.documentElement.style.setProperty('--atlas-size', a.n * 100 + '%'); }
   prepare(land) { this.sheet = drawSheet(land); const c = contourPattern(land); document.documentElement.style.setProperty('--contours', `url(${c.toDataURL()})`); }
   // ---- playing ----
-  start(game) { this.hud.root.classList.remove('asleep', 'outside'); this.game = game; this.end = false; this.sl = null; this.blurT = 0; this.host.canvas.style.filter = ''; this.hud.reset(); this.map.way = null; this.map.k = 1; this.hud.root.classList.remove('hide'); this.cur = null; this.layer.textContent = ''; }
+  start(game) { this.pens(); this.gp = null; this.jpage = null; this.hud.root.classList.remove('asleep', 'outside'); this.game = game; this.end = false; this.sl = null; this.blurT = 0; this.host.canvas.style.filter = ''; this.hud.reset(); this.map.way = null; this.map.k = 1; this.hud.root.classList.remove('hide'); this.cur = null; this.layer.textContent = ''; }
   stop() { this.hud.root.querySelector('.keycard')?.remove(); this.lp = null; this.report = null; this.closePanels(true); this.game = null; this.end = false; this.sl = null; this.blurT = 0; this.host.canvas.style.filter = ''; this.hud.root.classList.add('hide'); this.over.textContent = ''; this.over.className = ''; }
   get busy() { return !!this.cur || !!this.sl || !!this.end || !!this.lp; }
   update(dt) {
@@ -62,9 +63,9 @@ export class UI {
   objective(o) { this.hud.toast({ t: o.t, s: 'Done', icon: 'check' }); }
   discover(n, note) { this.hud.toast({ t: n, s: note, big: true }); }
   newDay(d) { if (this.game?.season) return this.hud.toast({ t: d > LAST ? 'The last morning' : 'Day ' + d, s: d > LAST ? 'The helicopter comes this morning.' : d === LAST ? 'One more night.' : d === 45 ? 'Halfway.' : d % 10 === 1 ? 'The medic flies in today.' : `${LAST + 1 - d} nights to go`, big: true }); this.hud.toast({ t: 'Day ' + d, s: d === 7 ? 'One more night.' : d === 8 ? 'The plane comes this morning.' : d > 8 ? 'He will try again today.' : `${8 - d} days until the plane`, big: true }); }
-  gained(id, n, x) { this.hud.gained(x?.sp ? 'fish' : id, n, x); }
+  gained(id, n, x) { this.hud.gained(x?.sp ? 'fish' : id, n, x); this.game?.journal?.guide.hit('item:' + id, true); }
   level(n, l) { this.hud.toast({ t: `${n}, level ${l}`, s: 'You are getting better at this.', icon: 'plus' }); }
-  sighting(n) { this.hud.toast({ t: n, s: 'Added to field notes', icon: 'paw' }); }
+  sighting(n) { if (!this.game?.journal.guide.sighted(n)) this.hud.toast({ t: n, s: 'Added to field notes', icon: 'paw' }); }
   sight(o) { this.hud.sight(o); }
   target(T, i) { this.hud.target(this.cur ? null : T, i); }
   chop(k, n) { this.hud.chop(k, n); }
@@ -93,7 +94,7 @@ export class UI {
   sleepTick() { const g = this.game, $ = this.sn, b = g.body; if (!g.sleeping) return; put($.t, this.when(g.t)); put($.a, `${this.temp(g.world.w.tempC)} outside. Your body is at ${this.temp(b.core, 1, true)}.`); const f = g.fires.nearest(g.player.p, 6, true) || g.fires.nearest(g.player.p, 6); put($.f, !f ? 'No fire.' : f.lit ? `The fire has ${this.dur(f.hours)} of fuel left.` : f.ember > 0.1 ? 'The fire is down to embers.' : 'The fire is out.'); put($.r, this.sl.rest ? '' : `Rest ${Math.round(b.rest)}%`); }
   wake(stay) { this.sl = null; this.hud.root.classList.remove('asleep'); this.over.className = ''; this.over.textContent = ''; if (!stay) this.host.grab(); } // stay: a panel opens next, so leave the mouse alone
   // ---- how it ends ----
-  stats(g) { if (g.season) return this.seasonStats(g); const s = g.stats, seen = g.animals?.seen?.size || 0, j = g.journal.progress(), rows = [['Walked', this.dist(s.walked)], ['Fish caught', s.fish + (s.bigFish ? `, best ${this.weight(s.bigFish)}` : '')], ['Meals cooked', s.cooked], ['Fires lit', s.lit], ['Trees felled', s.trees], ['Structures built', s.built], ['Hours slept', Math.round(s.slept)], ['Wildlife recorded', seen], ['Goals finished', `${j.done} of ${j.all}`]]; return h('dl', { class: 'stats' }, rows.map(([a, b]) => h('div', {}, h('dt', {}, a), h('dd', {}, String(b))))); }
+  stats(g) { if (g.season) return this.seasonStats(g); const s = g.stats, seen = g.animals?.seen?.size || 0, j = g.journal.progress(), rows = [['Walked', this.dist(s.walked)], ['Fish caught', s.fish + (s.bigFish ? `, best ${this.weight(s.bigFish)}` : '')], ['Meals cooked', s.cooked], ['Fires lit', s.lit], ['Trees felled', s.trees], ['Structures built', s.built], ['Hours slept', Math.round(s.slept)], ['Wildlife recorded', seen], ['Goals finished', `${j.done} of ${j.all}`], ['Field guide', this.guideSum(g)]]; return h('dl', { class: 'stats' }, rows.map(([a, b]) => h('div', {}, h('dt', {}, a), h('dd', {}, String(b))))); }
   finish(cls, head, g, buttons, more) { this.end = true; this.host.release(); this.over.className = 'end ' + cls; fill(this.over, h('div', { class: 'endcard', role: 'dialog' }, h('div', {}, head, this.stats(g), h('div', { class: 'row' }, buttons)), more || null)); requestAnimationFrame(() => this.over.querySelector('button')?.focus({ preventScroll: true })); }
   die(why, g) { this.sl = null; this.hud.root.classList.remove('asleep'); this.over.className = ''; this.over.textContent = ''; g.world.P.fx.fade = 0; const [t, d] = DEATH[why] || ['You did not make it', '']; this.host.after(2.6, () => { if (this.game !== g) return; this.hud.root.classList.add('hide'); this.finish('dead', [h('h1', {}, t), h('p', {}, `${this.when(g.t)}. ${d}`)], g, [this.host.hasSave() ? h('button', { class: 'btn main', onclick: () => this.host.loadLatest() }, 'Load last save') : null, h('button', { class: 'btn', onclick: () => this.host.again(g.diff, g.dayLen) }, 'Start over'), h('button', { class: 'btn', onclick: () => this.host.quit() }, 'Main menu')]); }); }
   ending(g) { this.hud.root.classList.add('hide'); this.over.className = 'fly'; if (g.season) { fill(this.over, h('p', { class: 'flyline' }, `Ninety days ${Here.card.at}.`)); this.host.after(15, () => { if (this.game === g) this.results(g); }); return; } fill(this.over, h('p', { class: 'flyline' }, g.day <= 8 ? 'Seven nights on Tamarack Lake.' : `${g.day - 1} nights on Tamarack Lake.`)); this.host.after(15, () => { if (this.game !== g) return; const next = { explorer: 'woodsman', woodsman: 'voyageur' }[g.diff]; this.finish('won', [h('h1', {}, 'You made it out'), h('p', {}, `You flew out at ${this.clock(g.over.t % 24)} on day ${g.over.day}, on ${DIFF[g.diff].name} difficulty${g.body.hp > 80 ? ' and in good shape' : g.body.hp < 35 ? ', barely standing' : ''}.`)], g, [h('button', { class: 'btn main', onclick: () => this.host.quit() }, 'Main menu'), next ? h('button', { class: 'btn', onclick: () => this.host.again(next, g.dayLen) }, `Try it as ${DIFF[next].name}`) : null]); }); }
@@ -103,5 +104,5 @@ export class UI {
     const k = e.code; if (this.sl) { if (k === 'Escape' || k === 'KeyE' || k === 'Space') { this.game.wake(this.sl.rest ? 'You get up.' : 'You sit up in the dark.'); return true; } return false; } if (this.lp && !this.cur) { if (k !== 'Space' && k !== 'Enter' && k !== 'KeyE') return false; this.lp.S.skip(); return true; } if (k.startsWith('Arrow') && !/range|text/.test(document.activeElement?.type || '') && document.activeElement?.tagName !== 'CANVAS') { walk(this.cur?.el || this.over, e.key); return true; } if (this.cur?.key?.(e)) return true; if (k === 'Escape' && this.cur && !this.cur.fixed) { this.closePanels(); return true; } return false;
   }
 }
-Object.assign(UI.prototype, SeasonUI, AskUI);
+Object.assign(UI.prototype, SeasonUI, AskUI, GuideUI);
 export { SKILLS };

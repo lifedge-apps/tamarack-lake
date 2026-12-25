@@ -35,12 +35,12 @@ function template(gltf) {
   const parts = src.map((m) => {
     const g = m.geometry, a = g.attributes.position, u = m.userData.qs ? m.userData : g.userData, s = u.qs || 1, o = u.qo || [0, 0, 0], c = a.count, p = new Float32Array(c * 3);
     for (let i = 0; i < c; i++) { p[i * 3] = a.getX(i) * s + o[0]; p[i * 3 + 1] = a.getY(i) * s + o[1]; p[i * 3 + 2] = a.getZ(i) * s + o[2]; }
-    const q = new THREE.BufferGeometry(); q.setAttribute('position', new THREE.BufferAttribute(p, 3)); for (const k of ['normal', 'uv', 'skinIndex', 'skinWeight']) q.setAttribute(k, g.attributes[k]); q.setIndex(g.index); q.computeBoundingSphere(); q.computeBoundingBox();
+    const q = new THREE.BufferGeometry(); q.setAttribute('position', new THREE.BufferAttribute(p, 3)); for (const k of ['normal', 'uv', 'skinIndex', 'skinWeight', '_fur', '_scl']) if (g.attributes[k]) q.setAttribute(k, g.attributes[k]); q.setIndex(g.index); q.computeBoundingSphere(); q.computeBoundingBox();
     return { geo: q, name: m.name, lod: m.userData.lod || 0, eye: m.userData.part === 'eye', map: m.material.map, normalMap: m.material.normalMap, rough: m.material.roughness };
   });
   // body clearances and half width, read off the skinned mesh so lying and dead poses rest on the ground
-  const co = parts.find((p) => !p.lod && !p.eye), P = co.geo.attributes.position, SI = co.geo.attributes.skinIndex, SW = co.geo.attributes.skinWeight, clear = {}, wide = {}; let te = [0, 0, 1e9, 0];
-  for (let i = 0; i < P.count; i++) { let b = 0, w = 0; for (let k = 0; k < 4; k++) { const v = SW.getComponent(i, k); if (v > w) { w = v; b = SI.getComponent(i, k); } } const nm = names[b]; if (w < 0.45) continue; const y = P.getY(i), x = Math.abs(P.getX(i)); clear[nm] = Math.min(clear[nm] ?? 1e9, y); wide[nm] = Math.max(wide[nm] || 0, x); if (nm.startsWith('tail') && P.getZ(i) < te[2]) te = [0, y, P.getZ(i), 0.012]; }
+  const co = parts.find((p) => !p.lod && !p.eye), P = co.geo.attributes.position, SI = co.geo.attributes.skinIndex, SW = co.geo.attributes.skinWeight, clear = {}, wide = {}; let te = [0, 0, 1e9, 0], tl = -1; const t1 = ex && ex.kind === 'quad' && idx.tail1 != null ? idx.tail1 * 3 : -1; // a hanging tail ends where it is farthest from its root, any other at its rearmost point
+  for (let i = 0; i < P.count; i++) { let b = 0, w = 0; for (let k = 0; k < 4; k++) { const v = SW.getComponent(i, k); if (v > w) { w = v; b = SI.getComponent(i, k); } } const nm = names[b]; if (w < 0.45) continue; const y = P.getY(i), x = Math.abs(P.getX(i)); clear[nm] = Math.min(clear[nm] ?? 1e9, y); wide[nm] = Math.max(wide[nm] || 0, x); if (!nm.startsWith('tail')) continue; if (t1 >= 0) { const e = Math.hypot(y - rest[t1 + 1], P.getZ(i) - rest[t1 + 2]); if (e > tl) { tl = e; te = [0, y, P.getZ(i), 0.012]; } } else if (P.getZ(i) < te[2]) te = [0, y, P.getZ(i), 0.012]; }
   t = { names, idx, parent, rest, off, inv, parts, ex: ex || {}, clear, wide, tailEnd: te, n, mats: new Map(), J: (s) => { const i = idx[s] * 3; return [rest[i], rest[i + 1], rest[i + 2]]; } };
   TPL.set(gltf, t); return t;
 }
@@ -63,12 +63,13 @@ class Rig {
     this.q = new Float64Array(n * 4); this.lp = Float64Array.from(tp.off); this.sc = new Float64Array(n).fill(1); this.gq = new Float64Array(n * 4); this.gp = new Float64Array(n * 3);
     for (let i = 0; i < n; i++) this.q[i * 4 + 3] = this.gq[i * 4 + 3] = 1;
     const mk = o.makeMaterial || defaultMaterial; let ms = tp.mats.get(mk);
-    if (!ms) { const c = tp.parts.find((p) => !p.eye); const base = { map: c.map, normalMap: c.normalMap, color: 0xffffff, vertexColors: false, species }; ms = { coat: mk({ ...base, roughness: (COAT[tp.ex.kind] || [0.88, 1])[0], fuzz: (COAT[tp.ex.kind] || [0.88, 1])[1], part: 'coat' }), eye: mk({ ...base, normalMap: null, roughness: 0.1, fuzz: 0, part: 'eye' }) }; tp.mats.set(mk, ms); }
+    if (!ms) { const c = tp.parts.find((p) => !p.eye); const base = { map: c.map, normalMap: c.normalMap, color: 0xffffff, vertexColors: false, species, fur: tp.ex.fur || null, skin: c.geo.attributes._scl ? tp.ex.skin || {} : null }; ms = { coat: mk({ ...base, roughness: (COAT[tp.ex.kind] || [0.88, 1])[0], fuzz: (COAT[tp.ex.kind] || [0.88, 1])[1], part: 'coat' }), eye: mk({ ...base, normalMap: null, roughness: 0.1, fuzz: 0, part: 'eye' }) }; if (mk.fur && tp.ex.fur && c.geo.attributes._fur) ms.fur = mk.fur({ ...base }, tp.ex); tp.mats.set(mk, ms); }
     this.meshes = []; this.lod1 = []; const H = tp.ex.height || 0.3, L = tp.ex.length || 1, rad = Math.max(L, H) * (this.kind === 'bird' ? 1.7 : this.kind === 'reptile' ? 0.75 : 1.15);
     for (const p of tp.parts) {
       const m = new THREE.SkinnedMesh(p.geo, p.eye ? ms.eye : ms.coat); m.name = p.name; m.castShadow = !p.eye; m.receiveShadow = true; m.bind(this.skeleton, new THREE.Matrix4()); m.boundingSphere = new THREE.Sphere(new THREE.Vector3(0, this.kind === 'quad' ? H * 0.6 : tp.ex.cy || 0, 0), rad);
       m.userData.part = p.eye ? 'eye' : 'coat'; m.userData.wet = 0; m.visible = !p.lod; root.add(m); (p.lod ? this.lod1 : this.meshes).push(m);
     }
+    if (ms.fur) { const c = tp.parts.find((p) => !p.eye && !p.lod), m = this.furMesh = mk.furMesh(c.geo, ms.fur, this); m.bind(this.skeleton, new THREE.Matrix4()); m.boundingSphere = this.meshes[0].boundingSphere; root.add(m); }
     this.bounds = { radius: rad * this.scale, height: (tp.ex.headTop || H) * this.scale, length: L * this.scale };
     this.ground = o.ground || (() => 0); this.eye = tp.ex.eyes ? tp.ex.eyes[0] : [0, H, 0.3 * L]; this.mouthRest = tp.ex.mouth || [0, H, 0.4 * L];
     this.hi = tp.idx.head; this.canMove = true; this.anim = new (ANIM[this.kind] || FishAnim)(this, tp, species, o); this.actions = WILD_ACTIONS[species] || ['idle'];
@@ -104,7 +105,7 @@ class Rig {
   }
   headWorld(o) { return this._pt(o, 0, this.eye[1], this.eye[2]); }
   mouthWorld(o) { return this._pt(o, this.mouthRest[0], this.mouthRest[1], this.mouthRest[2]); }
-  setLOD(l) { l = l ? 1 : 0; if (l && !this.lod1.length) l = 0; if (l === this.lod) return; this.lod = l; for (const m of this.meshes) m.visible = !l && !(this._sh && m.userData.part === 'eye'); for (const m of this.lod1) m.visible = !!l; }
+  setLOD(l) { l = l ? 1 : 0; if (l && !this.lod1.length) l = 0; if (l === this.lod) return; this.lod = l; for (const m of this.meshes) m.visible = !l && !(this._sh && m.userData.part === 'eye'); for (const m of this.lod1) m.visible = !!l; if (this.furMesh) this.furMesh.visible = !l; }
   reset() { this.anim.reset?.(); } // call after a teleport if you do not want a step into place
   dispose() { this.root.removeFromParent(); this.skeleton.dispose(); } // geometry, textures and materials are shared by the species and stay alive
 }
